@@ -6,13 +6,13 @@
 set -uo pipefail
 O=/workspace/newm/amalt; G=/workspace/pixal3d_out/geom_full; R=/workspace/disc/data/densepose_lvis; X=/workspace/disc/external/amodal_alt
 mkdir -p $O/rgba; : > $O/jobs.tsv
+while read c i; do echo -e "$O/${c}_lvis$i\tlvis$i\t$c" >> $O/jobs.tsv; done < $O/ids.tsv
 if [ -z "${LIFT_ONLY:-}" ]; then
 cd /workspace/disc && source env/activate.sh >/dev/null 2>&1
 while read c i; do
   run=$R/runs_${c}_poly; [ $c = bear ] && run=$R/runs_full_poly
   d=$O/${c}_lvis$i; mkdir -p $d; cp -n $run/lvis$i/lvis$i.png $run/lvis$i/lvis${i}_mask.pth $d/
   [ -f $d/lvis${i}_amodal_input_1024.npz ] || python analysis/prep_amodal_input.py --ann_id $i --class_name $c --out_dir $d --res 1024 --suffix _1024 > $d/prep.log 2>&1 || echo "PREP FAIL $c $i"
-  echo -e "$d\tlvis$i\t$c" >> $O/jobs.tsv
 done < $O/ids.tsv
 echo PREP DONE
 export HF_HOME=/root/amalt/hf
