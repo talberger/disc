@@ -5,7 +5,7 @@ MM=/workspace/bin/micromamba; mkdir -p /root/amalt; cd /root/amalt
 [ -d env ] || $MM create -y -p /root/amalt/env -c conda-forge python=3.11 git
 P=/root/amalt/env/bin/python
 $P -m pip install -q torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cu128
-$P -m pip install -q "diffusers>=0.36" "transformers>=4.57,<5" accelerate safetensors peft hf_transfer sentencepiece pillow scipy huggingface_hub
+$P -m pip install -q "diffusers>=0.36" "transformers>=4.57,<5" accelerate safetensors peft hf_transfer sentencepiece pillow scipy huggingface_hub kornia timm
 $P -c "import diffusers, torch; from diffusers import QwenImageEditPlusPipeline; print('diffusers', diffusers.__version__, torch.cuda.is_available())"
 $P -c "from huggingface_hub import snapshot_download as s; s('Qwen/Qwen-Image-Edit-2511'); s('lightx2v/Qwen-Image-Edit-2511-Lightning', allow_patterns=['Qwen-Image-Edit-2511-Lightning-8steps-V1.0-bf16.safetensors'])"
 echo QWEN READY
