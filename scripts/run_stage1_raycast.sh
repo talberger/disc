@@ -80,6 +80,9 @@ for i in ${IDS:?}; do
   NSEG=$(python -c "import torch; print(int((torch.unique(torch.as_tensor(torch.load('$d/${tag}_fine_segments.pth'))) > 0).sum()))")
   if [ $NSEG -eq 1 ]; then NB=(--num_neighbors_in_segment 16 --num_neighbors_out_segment 0 --switch_nin 16 --switch_nout 0)
   else NB=(--num_neighbors_in_segment 8 --num_neighbors_out_segment 8 --switch_nin 16 --switch_nout 0); fi
+  # NEIGH=bands (Tal, 2026-11-29; give it its own OUT): 6 near + 6 mid + 6 far by the lift's geodesic distance, band edges shared by all centres; no segments
+  [ "${NEIGH:-segment}" = bands ] && NB=(--num_neighbors_in_segment 18 --num_neighbors_out_segment 0 --switch_nin 18 --switch_nout 0 \
+      --neighbor_sampling distance_bands --band_k 6)
   EV=(--arm zs=$P1/pred_f.pth)
   [ $ZSBP = 0 ] || [ -f $B/lvis${i}_zs_backproj.png ] || backproj zs $P1/pred_f.pth   # the zero-shot picture, next to the arms'
   for a in 2d_stage1=$d/encoder_loraW_all_r4_phase2/alpha_stageA_end/alpha0.5/pred_f.pth \

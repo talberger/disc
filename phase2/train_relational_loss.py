@@ -71,7 +71,7 @@ from modules.feature_rkd_loss import (rkd_feat_angle3_loss, rkd_feat_dist_loss,
                                       xseg_feat_loss, XSEG_FEAT_MODES)
 from modules.relational_loss import (build_segment_index, relational_loss, rkd_spatial_dist_loss,
                                      sample_in_segment_neighbors, sample_out_segment_neighbors,
-                                     rkd_spatial_angle3_loss)
+                                     rkd_spatial_angle3_loss, DistanceBandIndex, sample_distance_band_neighbors)
 from modules.utils import device, load_state_dict, loadmesh
 from phase2.train_mapping_loss import (assert_resume_is_sane, get_fourier_basis, hash_input,
                                        load_phase1_encoder, set_fourier_basis)
@@ -670,6 +670,23 @@ def train(args):
             f'see build_segment_index in modules/relational_loss.py.')
 
     num_neighbors = args.num_neighbors_in_segment + args.num_neighbors_out_segment
+    band_idx = None
+    if args.neighbor_sampling == 'distance_bands':
+        if not args.geodesic or args.resample_centers or args.fixed_neighbors or args.mu_scope == 'dual_global_local_aniso':
+            raise ValueError('--neighbor_sampling distance_bands needs --geodesic, and is not implemented with '
+                             '--resample_centers / --fixed_neighbors / dual_global_local_aniso')
+        if num_neighbors != (len(args.band_quantiles) + 1) * args.band_k:
+            raise ValueError('--neighbor_sampling distance_bands: in + out neighbours (%d) must equal %d bands x --band_k %d'
+                             % (num_neighbors, len(args.band_quantiles) + 1, args.band_k))
+        _pix = torch.from_numpy(np.argwhere(geodesic_safe_mask)).long()
+        band_idx = DistanceBandIndex(geo_table_2d, coords, _pix, torch.as_tensor(pixel_to_node), quantiles=args.band_quantiles,
+                                     seed=args.train_seed)
+        _c = band_idx.count.float()
+        print('  DISTANCE BANDS: %d centres x %d candidate pixels, edges %s (table units; diameter %.1f), '
+              'pixels per band per centre: median %s, min %s; %d empty (centre, band) -> nearest band'
+              % (len(coords), len(_pix), [round(t, 2) for t in band_idx.thresholds], geo_diag_2d,
+                 [int(x) for x in _c[:, :band_idx.n_bands].median(0).values], [int(x) for x in _c[:, :band_idx.n_bands].min(0).values],
+                 band_idx.n_empty))
     if args.mu_scope == 'dual_global_local_aniso':
         num_neighbors += args.dual_local_nin          # global set (in + out) followed by the local set (in only)
 
@@ -1157,6 +1174,8 @@ def train(args):
                        else (args.num_neighbors_in_segment, args.num_neighbors_out_segment))
         if args.fixed_neighbors:
             neighbor_coords = fixed_neighbor_coords
+        elif band_idx is not None:
+            neighbor_coords = sample_distance_band_neighbors(band_idx, args.band_k)
         else:
             neighbor_coords_in = sample_in_segment_neighbors(
                 coords, segment_ids, seg_idx, k=n_in)
@@ -1847,6 +1866,15 @@ if __name__ == '__main__':
     parser.add_argument('--num_neighbors_out_segment', type=int, default=8,
                         help='random pixels drawn from outside a center\'s fine segment '
                              '(segment-exclusive), resampled every step')
+    parser.add_argument('--neighbor_sampling', choices=['segment', 'distance_bands'], default='segment',
+                        help="'segment' (default): --num_neighbors_in_segment from the centre's fine segment + "
+                             "--num_neighbors_out_segment from outside it. 'distance_bands' (Tal, 2026-11-29): --band_k "
+                             "neighbours from EACH distance band of the 2D geodesic table (the lift's geodesics in the "
+                             "lifted recipe), band edges = --band_quantiles of all centre->pixel distances, the same for "
+                             "every centre; segments are not used. Needs --geodesic, the neighbour count must equal "
+                             "--num_neighbors_in_segment + --num_neighbors_out_segment (e.g. 18 + 0 for 3 x 6).")
+    parser.add_argument('--band_k', type=int, default=6)
+    parser.add_argument('--band_quantiles', type=float, nargs='+', default=[1 / 3, 2 / 3])
     parser.add_argument('--out_segment_max_retries', type=int, default=10,
                         help='vectorized rejection-sampling rounds for out-of-segment '
                              'draws that land back in the center\'s own segment')

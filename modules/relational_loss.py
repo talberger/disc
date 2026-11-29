@@ -781,3 +781,65 @@ def rkd_spatial_dist_loss(center_topk_idx, center_weights, neighbor_topk_idx, ne
 # "relational" in older notes) and rkd_spatial_angle3. Old names stay importable.
 relational_loss_geodesic = rkd_spatial_dist_loss
 spatial_angle_loss = rkd_spatial_angle3_loss
+
+
+class DistanceBandIndex:
+    """Per-centre pixel lists split into distance bands (--neighbor_sampling distance_bands, Tal 2026-11-29).
+
+    Built ONCE before training from the run's 2D geodesic table -- with the lifted recipe that is the GEODESIC
+    DISTANCE ON THE PIXAL3D LIFT (build_lifted_geodesic_table.py), the same target distance the spatial loss uses,
+    so a pair's band never changes during training.
+      thresholds  the band edges, the SAME for every centre: quantiles (default 1/3, 2/3) of all centre -> pixel
+                  distances of the instance (a random 4M-entry subsample of the [centres, pixels] matrix), so
+                  "near" is one physical distance on the lift for the whole object.
+      order       int32 [n, N]  each centre's candidate pixels sorted by band (band 0 first)
+      count       int64 [n, B]  pixels per band;  offset int64 [n, B]  start of each band in `order`
+      src_band    int64 [n, B]  the band actually drawn from: itself, or the nearest non-empty band when a
+                                centre has no pixel in it (e.g. a centre in the middle of the body may have
+                                none beyond the far edge)
+      pix         int64 [N, 2]  candidate pixel coords (the geodesic-safe mask)
+    The centre's own pixel is excluded."""
+
+    def __init__(self, center_rows, coords, pix, pixel_to_node, quantiles=(1 / 3, 2 / 3), seed=0):
+        pix_nodes = pixel_to_node[pix[:, 0], pix[:, 1]].long()
+        D = center_rows[:, pix_nodes].float()                                   # [n, N]
+        own = pixel_to_node[coords[:, 0], coords[:, 1]].long()
+        is_self = pix_nodes.unsqueeze(0) == own.unsqueeze(1)
+        g = torch.Generator().manual_seed(seed)
+        flat = D[~is_self]
+        sub = flat[torch.randint(len(flat), (min(len(flat), 4_000_000),), generator=g)]
+        self.thresholds = [float(x) for x in torch.quantile(sub.double(), torch.tensor(list(quantiles), dtype=torch.float64))]
+        band = torch.zeros(D.shape, dtype=torch.int8)
+        for t in self.thresholds:
+            band += (D >= t).to(torch.int8)
+        B = len(self.thresholds) + 1
+        band[is_self] = B                                                       # sorted last, never drawn
+        del D, flat, sub
+        self.order = torch.argsort(band, dim=1, stable=True).to(torch.int32)
+        self.count = torch.stack([(band == b).sum(1) for b in range(B)], 1).long()
+        self.offset = torch.cat([torch.zeros_like(self.count[:, :1]), self.count.cumsum(1)[:, :-1]], 1)
+        src = torch.arange(B).expand_as(self.count).clone()
+        for b in range(B):
+            empty = self.count[:, b] == 0
+            if empty.any():
+                dist = (torch.arange(B).view(1, B) - b).abs().float().expand(int(empty.sum()), B).clone()
+                dist[self.count[empty] == 0] = float('inf')
+                src[empty, b] = dist.argmin(1)
+        self.src_band = src
+        self.pix = pix
+        self.n_bands = B
+        self.n_empty = int((self.count == 0).sum())
+
+
+def sample_distance_band_neighbors(index, k_per_band):
+    """k_per_band neighbours from EACH band, per centre, with replacement (pools are hundreds to thousands of
+    pixels, so a repeat is rare). Returns int64 [n, B * k_per_band, 2] (row, col), CPU, band-major on the
+    neighbour axis: [band 0 x k, band 1 x k, ...]."""
+    n, B = index.count.shape
+    sb = index.src_band.unsqueeze(2).expand(n, B, k_per_band)                  # [n, B, k]
+    cnt = index.count.gather(1, sb.reshape(n, -1)).view(n, B, k_per_band)
+    off = index.offset.gather(1, sb.reshape(n, -1)).view(n, B, k_per_band)
+    r = off + (torch.rand(n, B, k_per_band) * cnt).long()
+    r = torch.minimum(r, off + cnt - 1)
+    idx = index.order.gather(1, r.view(n, -1)).long()                           # [n, B*k] into pix
+    return index.pix[idx]
