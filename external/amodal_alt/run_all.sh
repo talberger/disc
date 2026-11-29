@@ -6,6 +6,7 @@
 set -uo pipefail
 O=/workspace/newm/amalt; G=/workspace/pixal3d_out/geom_full; R=/workspace/disc/data/densepose_lvis; X=/workspace/disc/external/amodal_alt
 mkdir -p $O/rgba; : > $O/jobs.tsv
+if [ -z "${LIFT_ONLY:-}" ]; then
 cd /workspace/disc && source env/activate.sh >/dev/null 2>&1
 while read c i; do
   run=$R/runs_${c}_poly; [ $c = bear ] && run=$R/runs_full_poly
@@ -19,15 +20,16 @@ export HF_HOME=/root/amalt/hf
 until grep -qE 'AMALT INSTALL DONE|rror' /workspace/logs/amalt_install.log; do sleep 30; done
 ( cd /root/amalt/SynergyAmodal && /root/amalt/synenv/bin/python $X/run_syn.py --jobs $O/jobs.tsv )
 unset HF_HOME
+fi
 L=(); T=()
 while IFS=$'\t' read d t c; do for m in qwen syn; do
   out=$O/rgba/${c}_${t}_am${m}_rgba.png
   [ -f $d/${t}_amodal_samples_$m.npz ] || continue
-  python analysis/make_amodal_rgba.py --run_dir $d --tag $t --input_suffix _1024 --samples_suffix _$m --out_png $out > $d/rgba_$m.log 2>&1 && \
-    { [ -f $G/${c}_${t}_am${m}_lift.pth ] || { L+=($out); T+=(${c}_${t}_am$m); }; }
+  [ -f $out ] || [ -n "${LIFT_ONLY:-}" ] || python analysis/make_amodal_rgba.py --run_dir $d --tag $t --input_suffix _1024 --samples_suffix _$m --out_png $out > $d/rgba_$m.log 2>&1
+  [ -f $out ] && { [ -f $G/${c}_${t}_am${m}_lift.pth ] || { L+=($out); T+=(${c}_${t}_am$m); }; }
 done; done < $O/jobs.tsv
 echo "RGBA DONE, ${#L[@]} to lift"
-if [ ${#L[@]} -gt 0 ]; then
+if [ ${#L[@]} -gt 0 ] && [ -z "${SKIP_LIFT:-}" ]; then   # the Pixal3D venv needs the pixal3d-env2 image: SKIP_LIFT=1 on other workspaces, then LIFT_ONLY=1 there
   cd /workspace/pixal3d_repo && source /workspace/envs/pixal3d/bin/activate
   HF_HUB_OFFLINE=1 HF_HOME=/workspace/.cache/huggingface python /workspace/disc/external/pixal3d/lift.py --images ${L[@]} --tags ${T[@]} --out_dir $G/raw --low_vram
   for t in ${T[@]}; do python /workspace/disc/external/pixal3d/remesh_lift.py --lifts $G/raw/${t}_lift.pth --out_dir $G; done
