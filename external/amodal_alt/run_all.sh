@@ -16,6 +16,7 @@ done < $O/ids.tsv
 echo PREP DONE
 export HF_HOME=/root/amalt/hf
 /root/amalt/env/bin/python $X/run_qwen.py --jobs $O/jobs.tsv
+until grep -qE 'AMALT INSTALL DONE|rror' /workspace/logs/amalt_install.log; do sleep 30; done
 ( cd /root/amalt/SynergyAmodal && /root/amalt/synenv/bin/python $X/run_syn.py --jobs $O/jobs.tsv )
 unset HF_HOME
 L=(); T=()
