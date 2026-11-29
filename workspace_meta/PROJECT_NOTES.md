@@ -69,6 +69,17 @@ Result: **405 KB -> 132 KB (-67%)**. What changed, and the rule used:
 Advisor: Itai Lang. Baseline: BSB (`threedle/bsb`), which we are extending.
 Goal (long-term): dense correspondence between an image and a 3D object.
 
+## 2026-11-29 (MAC) — DIRECTION CLOSED: GENIA / WT / PIXAL3D+SAM 3D FUSION; BACK TO THE MAIN RECIPE (session 376f0a1d)
+- Tal closed this direction (11-29): stay with amodal + Pixal3D (alpha 1, L2 3e-4). Obsidian: Experiments/2026-11-26 GenIA and World Tracing.md.
+- bp10 figures (all methods, checker16 key, SHIC): data/densepose_lvis/sam3d_failures/newmethods/bp10/. Back-projection transparency was
+  inconsistent because the pod code predated c6389fa (overlay_alpha 0.7); opaque PNGs were re-blended at 0.7 on the Mac.
+- Method 3 fusion (external/fuse/fuse.py, run on the pod as /workspace/newm/fuse.py) on horse 170401 only: Pixal3D pixel -> 3D point; SAM 3D
+  (sam3db2) aligned by a trimmed similarity on the same-pixel visible hits, then trimmed ICP; snap each pixel to the nearest aligned SAM 3D
+  vertex, drop if > 0.03 x extent. Plain ICP from centroid fails (kept 0.38). Pixel+ICP: kept 0.874 of the mask, but scale 1.68 and the
+  aligned SAM 3D silhouette IoU is 0.672 (Pixal3D 0.880, SAM 3D own camera 0.847); dropped pixels form blobs mid-body (shape mismatch a
+  rigid similarity cannot fix). Lift saved as geom_full/horse_lvis170401_fused_lift.pth; stage 1 NOT run. Meshes + figure:
+  newmethods/fuse/.
+
 ## 2026-11-26/27 (MAC) — GENIA + WORLD TRACING ON THE 10 WORST SAM 3D INSTANCES: RESULTS (session 376f0a1d)
 Why: SAM 3D gives a complete mesh but its pose/camera is off (horse 170401 pairs 1/7/8). Tal is considering dropping SAM 3D. Candidates
 citing Pixal3D: GenIA (2610.12388, frozen SAM 3D + test-time pose/LoRA, MapAnything depth) and World Tracing (WT, 2606.13652, 6 camera-space
