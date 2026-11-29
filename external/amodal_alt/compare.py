@@ -10,7 +10,12 @@ from to_lift import RGL, DIST
 import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
 ap = argparse.ArgumentParser(); ap.add_argument('--ids', required=True); ap.add_argument('--out_dir', required=True); a = ap.parse_args()
 os.makedirs(a.out_dir, exist_ok=True); G = '/workspace/pixal3d_out/geom_full'; O = '/workspace/newm/amalt'; PX = '/workspace/pixal3d_out'
-ARMS = [('pix2gestalt', 'amodal', lambda c, t: f'{PX}/{c}_{t}_amodal_rgba.png'), ('Qwen-Image-Edit-2511', 'amqwen', lambda c, t: f'{O}/rgba/{c}_{t}_amqwen_rgba.png'),
+def p2g_png(c, t):   # split-mask bears: the full run's lift already came from pix2gestalt's content -> <c>_<t>_full_rgba.png (amodal_lift = that lift)
+    f = f'{PX}/{c}_{t}_amodal_rgba.png'
+    return f if os.path.exists(f) else f'{PX}/{c}_{t}_full_rgba.png'
+
+
+ARMS = [('pix2gestalt', 'amodal', p2g_png), ('Qwen-Image-Edit-2511', 'amqwen', lambda c, t: f'{O}/rgba/{c}_{t}_amqwen_rgba.png'),
         ('SynergyAmodal', 'amsyn', lambda c, t: f'{O}/rgba/{c}_{t}_amsyn_rgba.png')]
 C0 = np.array([0.0, -DIST, 0])
 
