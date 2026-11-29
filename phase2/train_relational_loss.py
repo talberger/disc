@@ -175,6 +175,28 @@ def aniso_scale_from_params(p, coords, neighbor_coords):
     return torch.sqrt(x * x + y * y)
 
 
+def center_band_aniso_mu_scale(mu_aniso, coords, neighbor_coords, n_bands, band_k):
+    """--mu_scope center_band_aniso (Tal, 2026-11-29, distance-bands stage B): every fixed CENTRE has its own ellipse PER
+    distance band (near / mid / far), rows c * n_bands + b of mu_aniso [n * n_bands, 3]. The neighbours come band-major from
+    sample_distance_band_neighbors ([n, n_bands * band_k, 2]: slots b * band_k .. (b + 1) * band_k - 1 are band b), so slot j
+    uses band j // band_k. Returns s [n, k]."""
+    n = coords.shape[0]
+    p = mu_aniso.view(n, n_bands, 3).repeat_interleave(band_k, dim=1)                # [n, k, 3]
+    dp = (neighbor_coords - coords.unsqueeze(1)).float().to(p.device)
+    norm = dp.norm(dim=-1, keepdim=True)
+    u = torch.where(norm > 0, dp / norm.clamp_min(1e-12), torch.tensor([1.0, 0.0], device=dp.device))
+    x = p[..., 0].exp() * u[..., 0] + p[..., 2] * u[..., 1]
+    y = p[..., 1].exp() * u[..., 1]
+    return torch.sqrt(x * x + y * y)
+
+
+def center_knn(coords, k):
+    """[n, k] indices of each centre's k nearest OTHER centres in the image (pixels) -- the pairs of --mu_smooth_weight."""
+    c = coords.float()
+    d = torch.cdist(c, c); d.fill_diagonal_(float('inf'))
+    return d.topk(k, dim=1, largest=False).indices
+
+
 def aniso_axes(mu_aniso):
     """Per segment: principal scales (sqrt of M's eigenvalues, major >= minor) and the major axis's
     image angle in degrees (0 = along rows / vertical, 90 = along columns / horizontal)."""
@@ -950,13 +972,13 @@ def train(args):
     if args.mu_mode != 'fixed':
         if not args.geodesic:
             raise SystemExit('--mu_mode %s is only implemented for the geodesic loss' % args.mu_mode)
-        if args.mu_scope in ('segment_aniso', 'grid_aniso', 'global_aniso', 'segment_aniso_xglobal', 'global_then_segment_aniso', 'dual_global_local_aniso'):
+        if args.mu_scope in ('segment_aniso', 'grid_aniso', 'global_aniso', 'segment_aniso_xglobal', 'global_then_segment_aniso', 'dual_global_local_aniso', 'center_band_aniso'):
             if args.mu_mode != 'learned':
                 raise SystemExit('--mu_scope %s is implemented for --mu_mode learned only' % args.mu_scope)
             # global_aniso: ONE ellipse, so an out-of-segment pair has no ambiguity -- allowed (Tal, 2026-09-27)
             # --xseg_feat_mode: the out-of-segment pairs never reach rkd_spatial_dist, so they need no ellipse
             if (args.num_neighbors_out_segment > 0 and args.xseg_feat_mode == 'off'
-                    and args.mu_scope not in ('global_aniso', 'segment_aniso_xglobal', 'global_then_segment_aniso', 'dual_global_local_aniso')):
+                    and args.mu_scope not in ('global_aniso', 'segment_aniso_xglobal', 'global_then_segment_aniso', 'dual_global_local_aniso', 'center_band_aniso')):
                 raise SystemExit('--mu_scope segment_aniso: out-of-segment pairs have no single segment '
                                  'ellipse (the isotropic path uses a geometric mean) -- not defined yet; '
                                  'use --num_neighbors_out_segment 0')
@@ -992,6 +1014,13 @@ def train(args):
             mu_n_groups = int(max(seg_vals.max().item(), int(fine_segments.max()))) + 1 + 1
             mu_groups = segment_ids.to(device).long()
             mu_seg_map = torch.as_tensor(fine_segments, device=device).long()
+        elif args.mu_scope == 'center_band_aniso':
+            # stage B of the distance-band study (Tal, 2026-11-29): 3 ellipses (near / mid / far) PER fixed centre, no penalty;
+            # stage C adds --mu_smooth_weight (nearby centres' ellipses of the same band pulled together)
+            if band_idx is None:
+                raise SystemExit('--mu_scope center_band_aniso needs --neighbor_sampling distance_bands')
+            mu_n_groups = len(coords) * band_idx.n_bands
+            mu_groups = None
         elif args.mu_scope == 'global_aniso':
             # ONE ellipse for the whole object (Tal, 2026-09-21); neighbour sampling is untouched
             # (still in-segment) -- only mu stops being per segment
@@ -1005,7 +1034,7 @@ def train(args):
         else:
             mu_n_groups = 1
             mu_groups = None
-        if args.mu_mode == 'learned' and args.mu_scope in ('segment_aniso', 'grid_aniso', 'global_aniso', 'segment_aniso_xglobal', 'global_then_segment_aniso', 'dual_global_local_aniso'):
+        if args.mu_mode == 'learned' and args.mu_scope in ('segment_aniso', 'grid_aniso', 'global_aniso', 'segment_aniso_xglobal', 'global_then_segment_aniso', 'dual_global_local_aniso', 'center_band_aniso'):
             # [G, 3] = (a, b, c); a = b = log s0, c = 0 -> a circle of radius s0 (s0 = 1, or --mu_init_path)
             init = torch.ones(mu_n_groups)
             if args.mu_init_path is not None:
@@ -1090,6 +1119,14 @@ def train(args):
         # its own param group: the scale is one number (or 17), not a feature map, and it has to be
         # free to move much faster than the encoder or it will not arrive inside 300 steps
         optimizer.add_param_group({'params': [mu_log_scale], 'lr': args.mu_lr})
+    mu_knn = None
+    if args.mu_smooth_weight > 0.0:
+        if args.mu_scope != 'center_band_aniso':
+            raise SystemExit('--mu_smooth_weight needs --mu_scope center_band_aniso')
+        mu_knn = center_knn(coords, args.mu_smooth_k).to(device)
+        print('  mu smoothness: weight %g over each centre\'s %d nearest centres (median distance to the farthest %.1f px)'
+              % (args.mu_smooth_weight, args.mu_smooth_k,
+                 (coords[mu_knn[:, -1].cpu()].float() - coords.float()).norm(dim=1).median().item()))
     if mu_aniso is not None:
         optimizer.add_param_group({'params': [mu_aniso], 'lr': 0.0 if args.stageA_fixed else args.mu_lr})
     os.makedirs(args.out_dir, exist_ok=True)
@@ -1240,6 +1277,8 @@ def train(args):
                              aniso_scale_from_params(grid_center_params(mu_aniso, coords, mu_grid_bbox,
                                                                         args.mu_grid), coords, sp_coords)
                              if args.mu_scope == 'grid_aniso' else
+                             center_band_aniso_mu_scale(mu_aniso, coords, sp_coords, band_idx.n_bands, args.band_k)
+                             if args.mu_scope == 'center_band_aniso' else
                              hybrid_aniso_mu_scale(mu_aniso, coords, sp_coords, mu_groups,
                                                    mu_seg_map[sp_coords[..., 0].to(device),
                                                               sp_coords[..., 1].to(device)])
@@ -1574,6 +1613,11 @@ def train(args):
                     args.k_vertices_per_pixel, center_geo_dist)
             loss = loss + args.cyc_weight * cyc_loss
 
+        if args.mu_smooth_weight > 0.0:
+            # stage C (Tal, 2026-11-29): each centre's band ellipses pulled toward those of its --mu_smooth_k nearest centres
+            _P = mu_aniso.view(len(coords), band_idx.n_bands, 3)
+            smooth_loss = (_P.unsqueeze(1) - _P[mu_knn]).pow(2).sum(-1).mean()
+            loss = loss + args.mu_smooth_weight * smooth_loss
         if args.lora_w_l2 > 0.0:   # 2026-11-18 (Tal): L2-SP-style pull toward phase-1, so the matching reads at the trained alpha
             dw_l2 = sum((args.lora_w_train_alpha * m.delta_weight()).pow(2).sum()
                         for m in encoder.modules() if hasattr(m, 'lora_A'))
@@ -1628,6 +1672,8 @@ def train(args):
                     ratio = major / minor
                     mu_str += ('  aniso major/minor[max]=%.3f (median %.3f)'
                                % (ratio.max().item(), ratio.median().item()))
+                    if args.mu_smooth_weight > 0.0:
+                        mu_str += '  mu_smooth=%.5f (raw)' % smooth_loss.item()
             sang_str = ('' if args.rkd_spatial_angle3_weight == 0.0 else
                         '  spatial_angle3=%.5f (raw) cos_gap=%.4f valid=%.3f' % (sang_raw, sang_gap, sang_valid))
             if xseg_on:
@@ -1679,9 +1725,17 @@ def train(args):
                     'grid': args.mu_grid if args.mu_scope == 'grid_aniso' else None,
                     'grid_bbox': mu_grid_bbox if args.mu_scope == 'grid_aniso' else None},
                    os.path.join(args.out_dir, 'mu_aniso.pth'))
-        print('mu_aniso per %s (major / minor / major-axis angle, 0 = vertical):'
-              % ('grid node' if args.mu_scope == 'grid_aniso' else 'segment'))
-        for g in (range(mu_n_groups) if args.mu_scope in ('grid_aniso', 'global_aniso')
+        if args.mu_scope == 'center_band_aniso':
+            _B = mu_n_groups // len(coords)
+            for b in range(_B):
+                _mj, _mn = major.view(-1, _B)[:, b], minor.view(-1, _B)[:, b]
+                print('  band %d over %d centres: major median %.3f [p10 %.3f, p90 %.3f], minor median %.3f, ratio median %.3f max %.3f'
+                      % (b, len(coords), _mj.median().item(), _mj.quantile(0.1).item(), _mj.quantile(0.9).item(), _mn.median().item(),
+                         (_mj / _mn).median().item(), (_mj / _mn).max().item()))
+        else:
+          print('mu_aniso per %s (major / minor / major-axis angle, 0 = vertical):'
+                % ('grid node' if args.mu_scope == 'grid_aniso' else 'segment'))
+          for g in (range(mu_n_groups) if args.mu_scope in ('grid_aniso', 'global_aniso')
                   else torch.unique(segment_ids).tolist()
                   + ([mu_n_groups - 1] if args.mu_scope in ('segment_aniso_xglobal', 'global_then_segment_aniso', 'dual_global_local_aniso') else [])):
             print('  seg %2d  %.3f / %.3f / %5.1f deg  (ratio %.3f)'
@@ -1874,6 +1928,10 @@ if __name__ == '__main__':
                              "every centre; segments are not used. Needs --geodesic, the neighbour count must equal "
                              "--num_neighbors_in_segment + --num_neighbors_out_segment (e.g. 18 + 0 for 3 x 6).")
     parser.add_argument('--band_k', type=int, default=6)
+    parser.add_argument('--mu_smooth_weight', type=float, default=0.0,
+                        help='--mu_scope center_band_aniso: weight of mean ||p_c,b - p_c\',b||^2 over each centre c and its --mu_smooth_k '
+                             'nearest centres c\' (same band b; p = the 3 ellipse params) -- distance-band stage C (Tal, 2026-11-29)')
+    parser.add_argument('--mu_smooth_k', type=int, default=8)
     parser.add_argument('--band_quantiles', type=float, nargs='+', default=[1 / 3, 2 / 3])
     parser.add_argument('--out_segment_max_retries', type=int, default=10,
                         help='vectorized rejection-sampling rounds for out-of-segment '
@@ -2004,7 +2062,7 @@ if __name__ == '__main__':
                              "every step (s* = sum(b^2)/sum(a*b) over the sampled pairs, detached; "
                              "no parameter and no lr to tune). 'learned': an nn.Parameter trained "
                              'by Adam at --mu_lr, init 1.0. Geodesic loss only.')
-    parser.add_argument('--mu_scope', type=str, default='global', choices=['global', 'segment', 'segment_aniso', 'grid_aniso', 'global_aniso', 'segment_aniso_xglobal', 'global_then_segment_aniso', 'dual_global_local_aniso', 'dual_global_segment_aniso'],
+    parser.add_argument('--mu_scope', type=str, default='global', choices=['global', 'segment', 'segment_aniso', 'grid_aniso', 'global_aniso', 'segment_aniso_xglobal', 'global_then_segment_aniso', 'dual_global_local_aniso', 'dual_global_segment_aniso', 'center_band_aniso'],
                         help='--mu_mode optimal/learned: one scale for the whole object, or one '
                              'PER FINE SEGMENT. A pair belongs to its CENTRE pixel\'s segment. '
                              'Per-segment is the anisotropy test: a single scalar can only fix a '

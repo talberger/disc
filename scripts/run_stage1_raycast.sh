@@ -80,7 +80,8 @@ for i in ${IDS:?}; do
   NSEG=$(python -c "import torch; print(int((torch.unique(torch.as_tensor(torch.load('$d/${tag}_fine_segments.pth'))) > 0).sum()))")
   if [ $NSEG -eq 1 ]; then NB=(--num_neighbors_in_segment 16 --num_neighbors_out_segment 0 --switch_nin 16 --switch_nout 0)
   else NB=(--num_neighbors_in_segment 8 --num_neighbors_out_segment 8 --switch_nin 16 --switch_nout 0); fi
-  # NEIGH=bands (Tal, 2026-11-29; give it its own OUT): 6 near + 6 mid + 6 far by the lift's geodesic distance, band edges shared by all centres; no segments
+  # MUSCOPE=center_band_aniso (with NEIGH=bands): 3 ellipses per centre (stage B); + MUSMOOTH=<w>: smoothness between nearby centres (stage C)
+# NEIGH=bands (Tal, 2026-11-29; give it its own OUT): 6 near + 6 mid + 6 far by the lift's geodesic distance, band edges shared by all centres; no segments
   [ "${NEIGH:-segment}" = bands ] && NB=(--num_neighbors_in_segment 18 --num_neighbors_out_segment 0 --switch_nin 18 --switch_nout 0 \
       --neighbor_sampling distance_bands --band_k 6)
   EV=(--arm zs=$P1/pred_f.pth)
@@ -113,7 +114,7 @@ for i in ${IDS:?}; do
           --object_mask_path $d/${tag}_mask.pth --fine_seg_path $d/${tag}_fine_segments.pth --pix_dino_features_path $F \
           --width 2304 --n_classes 2304 --geodesic --temperature 0.01 --train_seed 0 --geo_diag_2d $DL \
           --geo_table_3d_path $GEO3D --geo_table_2d_path $TL \
-          --mu_mode learned --mu_scope global_then_segment_aniso --mu_lr 5e-2 --mu_fit_space abs "${NB[@]}" --mu_switch_step 150 --num_iters 149 \
+          --mu_mode learned --mu_scope ${MUSCOPE:-global_then_segment_aniso} --mu_lr 5e-2 ${MUSMOOTH:+--mu_smooth_weight $MUSMOOTH} --mu_fit_space abs "${NB[@]}" --mu_switch_step 150 --num_iters 149 \
           --cyc_weight 1.676e-05 --cyc_v2 --cyc_temperature 0.05 --cyc_return_all_pixels --cyc_return_stride 3 \
           --lora_w_rank $LORA_RANK --lora_w_train_alpha $LORA_TALPHA --lora_w_l2 $LORA_L2 --lora_w_layers all --lora_w_lr 1e-3 ${AMODAL[@]+"${AMODAL[@]}"} --no_step_checkpoints ${FLIP[@]+"${FLIP[@]}"} ${DROP[@]+"${DROP[@]}"} --out_dir $P2 > $P2.train.log 2>&1
       python analysis/export_pred_f_lora_alpha.py --obj_path $OBJ --name $NAME --phase1_checkpoint $P1/encoder_checkpoint.pth \
