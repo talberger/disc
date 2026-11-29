@@ -1,0 +1,36 @@
+"""Amodal completion with SynergyAmodal (ACMMM 2025; imlixinyang/SynergyAmodal, app.py's deocclude_button_click without the gradio / ZIM
+part: our visible mask is the modal mask), same output format as run_qwen.py: <dir>/<tag>_amodal_samples_syn.npz.
+Env: /root/amalt/synenv, run from the SynergyAmodal clone (ldm.ckpt, vae.ckpt there).   python run_syn.py --jobs jobs.tsv"""
+import argparse, os, sys, time, numpy as np, torch, torch.nn.functional as F
+from omegaconf import OmegaConf
+sys.path.insert(0, os.getcwd())
+from utils import move_to, crop_and_resize, put_back
+ap = argparse.ArgumentParser(); ap.add_argument('--jobs', required=True); ap.add_argument('--seed', type=int, default=0)
+a = ap.parse_args(); jobs = [l.split() for l in open(a.jobs) if l.strip()]; dev = 'cuda'
+from trainer_deocclusion_pseudo import InpaintingTrainer
+from trainer_deocclusion_pseudo_decoder import RGBADecoderTrainer
+opt = OmegaConf.load('configs/inpainter_ours_pseudo.yaml')
+system = InpaintingTrainer.load_from_checkpoint('ldm.ckpt', map_location='cpu', strict=True, opt=opt)
+system.model_ema.load_ema_params(system.unet); del system.model_ema; system = system.to(dev).eval()
+dec = RGBADecoderTrainer.load_from_checkpoint('vae.ckpt', map_location='cpu', strict=True)
+dec.model_ema.load_ema_params(dec.vae.decoder); del dec.model_ema; del dec.vae.encoder; dec = dec.to(dev).eval()
+post = lambda latent, *args: (dec.vae.decode(latent).sample.sigmoid().round(),)
+for d, t, c in jobs:
+    f = f'{d}/{t}_amodal_samples_syn.npz'
+    if os.path.exists(f): continue
+    torch.manual_seed(a.seed); g = np.load(f'{d}/{t}_amodal_input_1024.npz'); t0 = time.time()
+    image0 = torch.from_numpy(g['image']).permute(2, 0, 1).float() / 255.; mask0 = torch.from_numpy(g['mask'] > 127).float()
+    H, W = image0.shape[1:]; s = 512 / max(H, W)
+    al = F.interpolate(torch.cat([image0, mask0[None]])[None], size=(int(H * s), int(W * s)), mode='bilinear', align_corners=False)[0]
+    al = F.pad(al, (0, 512 - al.shape[-1], 0, 512 - al.shape[-2]), value=0); image, mm = al.split([3, 1]); mm = (mm > 0.5).float()
+    with torch.no_grad():
+        ai, am = system.inference(move_to({'image': image[None], 'modal_mask': mm[None], 'caption': [f'a {c}']}, dev), cfg_image=1, cfg_text=1, postprocess_latent=post)
+        rgba = torch.cat([ai, am], 1)[0].cpu()[:, :int(H * s), :int(W * s)]; rgba = F.interpolate(rgba[None], size=(H, W), mode='bilinear', align_corners=False)[0]
+        ai, am = rgba.split([3, 1]); am = (am > 0.5).float(); ai = ai * am + (1 - am)
+        cr, bbox = crop_and_resize(torch.cat([image0, mask0[None], ai]), am[0], min_size=256, padding_value=0); ci, cm, cai = cr.split([3, 1, 3])
+        cai2, cam2 = system.inference(move_to({'image': ci[None], 'modal_mask': (cm > 0.5).float()[None], 'caption': [f'a {c}']}, dev), cfg_image=1, cfg_text=1,
+                                      postprocess_latent=post, strength=1.0, initial_latent=system.latent_scale_fn(system.vae.encode(cai[None].contiguous().to(dev) * 2 - 1)))
+        rgba = put_back(torch.cat([cai2, cam2], 1)[0].cpu().float(), H, W, bbox)
+    am = (rgba[3] > 0.5).numpy(); rgb = (rgba[:3].clamp(0, 1).permute(1, 2, 0).numpy() * 255).astype(np.uint8); rgb[~am] = 255
+    np.savez_compressed(f, preds=rgb[None], amodal=am[None]); print(t, f'{time.time() - t0:.0f} s, mask {int(am.sum())}', flush=True)
+print('SYN AMODAL DONE')

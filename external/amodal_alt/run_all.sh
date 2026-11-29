@@ -1,0 +1,34 @@
+#!/bin/bash
+# Other amodal models vs pix2gestalt on occluded instances (Tal, 2026-11-29): amodal image -> Pixal3D lift only (no training).
+# Instances: /workspace/newm/amalt/ids.tsv (<class> <id>). Per instance /workspace/newm/amalt/<class>_lvis<id>/ holds the run-crop photo + mask,
+# the 1024 input, both models' samples; RGBA -> /workspace/newm/amalt/rgba/<class>_lvis<id>_am<model>_rgba.png; lifts -> geom_full/<class>_lvis<id>_am<model>_lift.pth
+# (pix2gestalt's are the existing <class>_lvis<id>_amodal_lift.pth). Models live on the container's local disk (install.sh).
+set -uo pipefail
+O=/workspace/newm/amalt; G=/workspace/pixal3d_out/geom_full; R=/workspace/disc/data/densepose_lvis; X=/workspace/disc/external/amodal_alt
+mkdir -p $O/rgba; : > $O/jobs.tsv
+cd /workspace/disc && source env/activate.sh >/dev/null 2>&1
+while read c i; do
+  run=$R/runs_${c}_poly; [ $c = bear ] && run=$R/runs_full_poly
+  d=$O/${c}_lvis$i; mkdir -p $d; cp -n $run/lvis$i/lvis$i.png $run/lvis$i/lvis${i}_mask.pth $d/
+  [ -f $d/lvis${i}_amodal_input_1024.npz ] || python analysis/prep_amodal_input.py --ann_id $i --class_name $c --out_dir $d --res 1024 --suffix _1024 > $d/prep.log 2>&1 || echo "PREP FAIL $c $i"
+  echo -e "$d\tlvis$i\t$c" >> $O/jobs.tsv
+done < $O/ids.tsv
+echo PREP DONE
+export HF_HOME=/root/amalt/hf
+/root/amalt/env/bin/python $X/run_qwen.py --jobs $O/jobs.tsv
+( cd /root/amalt/SynergyAmodal && /root/amalt/synenv/bin/python $X/run_syn.py --jobs $O/jobs.tsv )
+unset HF_HOME
+L=(); T=()
+while IFS=$'\t' read d t c; do for m in qwen syn; do
+  out=$O/rgba/${c}_${t}_am${m}_rgba.png
+  [ -f $d/${t}_amodal_samples_$m.npz ] || continue
+  python analysis/make_amodal_rgba.py --run_dir $d --tag $t --input_suffix _1024 --samples_suffix _$m --out_png $out > $d/rgba_$m.log 2>&1 && \
+    { [ -f $G/${c}_${t}_am${m}_lift.pth ] || { L+=($out); T+=(${c}_${t}_am$m); }; }
+done; done < $O/jobs.tsv
+echo "RGBA DONE, ${#L[@]} to lift"
+if [ ${#L[@]} -gt 0 ]; then
+  cd /workspace/pixal3d_repo && source /workspace/envs/pixal3d/bin/activate
+  HF_HUB_OFFLINE=1 HF_HOME=/workspace/.cache/huggingface python /workspace/disc/external/pixal3d/lift.py --images ${L[@]} --tags ${T[@]} --out_dir $G/raw --low_vram
+  for t in ${T[@]}; do python /workspace/disc/external/pixal3d/remesh_lift.py --lifts $G/raw/${t}_lift.pth --out_dir $G; done
+fi
+echo AMALT ALL DONE

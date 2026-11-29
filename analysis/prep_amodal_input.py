@@ -11,6 +11,7 @@ from eval_densepose_lvis import load_instances, get_image, polygon_mask
 ap = argparse.ArgumentParser()
 ap.add_argument('--ann_id', type=int, required=True); ap.add_argument('--class_name', default='bear')
 ap.add_argument('--out_dir', required=True); ap.add_argument('--long_side', type=int, default=400); ap.add_argument('--margin', type=float, default=1.15)
+ap.add_argument('--res', type=int, default=256); ap.add_argument('--suffix', default='')   # other amodal models (Qwen-Image-Edit, SynergyAmodal) take e.g. --res 1024 --suffix _1024
 ap.add_argument('--mask_source', default='polygon', choices=['polygon', 'sam3'])   # sam3: the visible mask is <out_dir>/<tag>_sam3_mask.pth (run-crop grid), no polygon
 a = ap.parse_args(); os.makedirs(a.out_dir, exist_ok=True)
 anns, imgs = load_instances(a.class_name)
@@ -31,8 +32,8 @@ pad = max(0, -sq[0], -sq[1], sq[2] - img.shape[1], sq[3] - img.shape[0])
 ip = np.pad(img, ((pad, pad), (pad, pad), (0, 0)), mode='edge'); mp = np.pad(m, pad)
 c = ip[sq[1] + pad:sq[3] + pad, sq[0] + pad:sq[2] + pad]; cm = mp[sq[1] + pad:sq[3] + pad, sq[0] + pad:sq[2] + pad]
 tag = f'lvis{a.ann_id}'
-np.savez(os.path.join(a.out_dir, f'{tag}_amodal_input.npz'),
-         image=np.asarray(Image.fromarray(c).resize((256, 256), Image.LANCZOS)),
-         mask=np.asarray(Image.fromarray((cm * 255).astype(np.uint8)).resize((256, 256), Image.NEAREST)),
+np.savez(os.path.join(a.out_dir, f'{tag}_amodal_input{a.suffix}.npz'),
+         image=np.asarray(Image.fromarray(c).resize((a.res, a.res), Image.LANCZOS)),
+         mask=np.asarray(Image.fromarray((cm * 255).astype(np.uint8)).resize((a.res, a.res), Image.NEAREST)),
          square=np.array(sq), box=np.array(box), size=np.array(size))
-print(f'{tag}: square crop {sq} ({sq[2] - sq[0]} px) -> 256, bbox {box} -> run crop {size}')
+print(f'{tag}: square crop {sq} ({sq[2] - sq[0]} px) -> {a.res}, bbox {box} -> run crop {size}')

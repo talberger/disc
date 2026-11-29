@@ -18,9 +18,10 @@ ap.add_argument('--sample', default='auto', help="0-based index into the saved s
                 "best matches (IoU) the merged amodal mask <tag>_amodal_mask.pth = the one most samples agree with")
 ap.add_argument('--content', choices=['all', 'hidden'], default='all')
 ap.add_argument('--out_png', required=True)
+ap.add_argument('--input_suffix', default=''); ap.add_argument('--samples_suffix', default='')   # other amodal models: _1024 / _qwen, _syn
 a = ap.parse_args(); D, T = a.run_dir, a.tag
 photo = np.array(Image.open(f'{D}/{T}.png').convert('RGB')); vis = torch.load(f'{D}/{T}_mask.pth').numpy().astype(bool)
-g = np.load(f'{D}/{T}_amodal_input.npz'); s = np.load(f'{D}/{T}_amodal_samples.npz')
+g = np.load(f'{D}/{T}_amodal_input{a.input_suffix}.npz'); s = np.load(f'{D}/{T}_amodal_samples{a.samples_suffix}.npz')
 sq, box, size = g['square'], g['box'], g['size']; side = int(sq[2] - sq[0]); W, H = int(size[0]), int(size[1])
 assert vis.shape == (H, W) and photo.shape[:2] == (H, W), (vis.shape, photo.shape, size)
 
@@ -33,6 +34,7 @@ def to_crop(im, resample):
 
 
 masks = [to_crop((m * 255).astype(np.uint8), Image.BILINEAR) > 127 for m in s['amodal']]
+if a.sample == 'auto' and len(masks) == 1: a.sample = 0
 if a.sample == 'auto':
     ref = torch.load(f'{D}/{T}_amodal_mask.pth').numpy().astype(bool)
     a.sample = int(np.argmax([(m & ref).sum() / (m | ref).sum() for m in masks]))
