@@ -815,7 +815,7 @@ class DistanceBandIndex:
         B = len(self.thresholds) + 1
         band[is_self] = B                                                       # sorted last, never drawn
         del D, flat, sub
-        self.order = torch.argsort(band, dim=1, stable=True).to(torch.int32)
+        self.order = torch.from_numpy(np.argsort(band.numpy(), axis=1, kind='stable').astype(np.int32))   # torch 1.12 argsort has no stable=
         self.count = torch.stack([(band == b).sum(1) for b in range(B)], 1).long()
         self.offset = torch.cat([torch.zeros_like(self.count[:, :1]), self.count.cumsum(1)[:, :-1]], 1)
         src = torch.arange(B).expand_as(self.count).clone()
