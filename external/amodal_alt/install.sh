@@ -2,6 +2,7 @@
 set -e
 export MAMBA_ROOT_PREFIX=/root/amalt/mamba HF_HOME=/root/amalt/hf HF_HUB_ENABLE_HF_TRANSFER=1
 MM=/workspace/bin/micromamba; mkdir -p /root/amalt; cd /root/amalt
+if [ -z "${SYN_ONLY:-}" ]; then   # SYN_ONLY=1: SynergyAmodal only
 [ -d env ] || $MM create -y -p /root/amalt/env -c conda-forge python=3.11 git
 P=/root/amalt/env/bin/python
 $P -m pip install -q torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cu128
@@ -9,6 +10,7 @@ $P -m pip install -q "diffusers>=0.36" "transformers>=4.57,<5" accelerate safete
 $P -c "import diffusers, torch; from diffusers import QwenImageEditPlusPipeline; print('diffusers', diffusers.__version__, torch.cuda.is_available())"
 $P -c "from huggingface_hub import snapshot_download as s; s('Qwen/Qwen-Image-Edit-2511'); s('lightx2v/Qwen-Image-Edit-2511-Lightning', allow_patterns=['Qwen-Image-Edit-2511-Lightning-8steps-V1.0-bf16.safetensors'])"
 echo QWEN READY
+fi
 [ -d SynergyAmodal ] || git clone -q https://github.com/imlixinyang/SynergyAmodal.git
 $MM create -y -p /root/amalt/synenv -c conda-forge python=3.10 git >/dev/null
 S=/root/amalt/synenv/bin/python
