@@ -589,6 +589,16 @@ def train(args):
         # every step -- see modules/relational_loss.py for why.
         coords, _, segment_ids = sample_center_pixels(
             coarse_mask, fine_segments, args.num_center_pixels, seed=args.seed)
+        if args.centers_from_table:
+            # centres chosen in 3D (Tal, 2026-11-30): build_lifted_geodesic_table.py --centers fps stored them as the table's coords
+            _t = torch.load(args.geo_table_2d_path, map_location='cpu')
+            if _t.get('center_mode') != 'fps_lift':
+                raise SystemExit('--centers_from_table: %s was not built with --centers fps' % args.geo_table_2d_path)
+            coords = _t['coords'].long(); del _t
+            segment_ids = torch.as_tensor(fine_segments[coords[:, 0].numpy(), coords[:, 1].numpy()]).long()
+            if (segment_ids <= 0).any() or not coarse_mask[coords[:, 0].numpy(), coords[:, 1].numpy()].all():
+                raise SystemExit('--centers_from_table: a table centre is outside the mask / has no fine segment')
+            print('  --centers_from_table: %d centres from the lifted table (geodesic farthest-point sampling on the lift)' % len(coords))
     num_centers = coords.shape[0]
     print('sampled %d center pixels across %d segments'
           % (num_centers, len(torch.unique(segment_ids))))
@@ -2237,6 +2247,9 @@ if __name__ == '__main__':
     parser.add_argument('--geodesic_domain_mask_path', type=str, default=None,
                         help='amodal mask the 2D geodesic table was built through (build_geodesic_tables.py flag of '
                              'the same name; Tal, 2026-10-07). Unset = every run before that date.')
+    parser.add_argument('--centers_from_table', action='store_true',
+                        help='use the centres stored in --geo_table_2d_path (build_lifted_geodesic_table.py --centers fps) instead of '
+                             'sample_center_pixels -- centres evenly spread on the lift (Tal, 2026-11-30)')
     parser.add_argument('--drop_pixels_mask_path', type=str, default=None,
                         help='[H, W] bool, True = never a center, a neighbour or a cycle return pixel; the sampled centers and '
                              'the table stay the same, only the dropped ones are removed (Tal, 2026-11-24: the lifted table\'s '

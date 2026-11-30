@@ -108,6 +108,30 @@ def dijkstra_cols(G, sources, cols, workers=None):
         return np.concatenate(pool.map(_dj_chunk, chunks))
 
 
+def fps_centres(G, pix_v, nodes, rows, cols, safe, has, n, fine_seg_path=None, seed=0):
+    """n centre pixels by geodesic farthest-point sampling on the lift graph G (Tal, 2026-11-30: centres evenly spread over the 3D
+    surface, not uniform over pixels). Candidates: mask pixels with a surface point (and a fine segment > 0 if fine_seg_path), one
+    pixel per lift vertex (the first in row-major order). Each pick's single-source Dijkstra is also its table row (columns = pix_v
+    by node, as the default table). Returns coords [n, 2] (row, col), table [n, M] float32."""
+    ok = has[rows, cols].copy()
+    if fine_seg_path:
+        fs = torch.load(fine_seg_path, map_location='cpu'); fs = fs.numpy() if torch.is_tensor(fs) else np.asarray(fs)
+        ok &= fs[rows, cols] > 0
+    cand = np.nonzero(ok)[0]                                                    # indices into rows/cols
+    cv, first = np.unique(pix_v[nodes[cand]], return_index=True); cand = cand[first]   # one pixel per vertex
+    if len(cand) < n:
+        raise SystemExit(f'--centers fps: only {len(cand)} candidate vertices for {n} centres')
+    rng = np.random.RandomState(seed)
+    d0 = scipy.sparse.csgraph.dijkstra(G, directed=False, indices=int(cv[rng.randint(len(cv))]))
+    pick = int(np.argmax(d0[cv])); mind = np.full(len(cv), np.inf); chosen, T = [], []
+    for k in range(n):
+        d = scipy.sparse.csgraph.dijkstra(G, directed=False, indices=int(cv[pick]))
+        chosen.append(pick); T.append(d[pix_v].astype(np.float32)); mind = np.minimum(mind, d[cv]); mind[chosen] = -1
+        pick = int(np.argmax(mind))
+    ch = cand[np.array(chosen)]
+    return np.stack([rows[ch], cols[ch]], 1), np.stack(T)
+
+
 def edge_graph(V, F):
     e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
     e = np.unique(np.sort(e, 1), axis=0)
@@ -125,6 +149,12 @@ def main():
                     "splat = nearest to lift.py's splatted vertex (the 2026-10-27 full run)")
     ap.add_argument('--gt_path', default=None, help='for the check figure: rows from the centres nearest the GT points')
     ap.add_argument('--check_png', default=None)
+    ap.add_argument('--centers', default='table_2d', choices=['table_2d', 'fps'],
+                    help="table_2d = the 2D table's centres (uniform over pixels); fps (Tal, 2026-11-30) = the same number of centres by geodesic "
+                         "farthest-point sampling on the lift (evenly spread over the 3D surface), among mask pixels with a surface point and a "
+                         "fine segment; the table's coords are replaced -> train with --centers_from_table")
+    ap.add_argument('--fine_seg_path', default=None, help='--centers fps: only pixels with a fine segment > 0 (as sample_center_pixels)')
+    ap.add_argument('--fps_seed', type=int, default=0)
     a = ap.parse_args()
     t0 = time.time()
     lift = torch.load(a.lift_path, map_location='cpu')
@@ -164,11 +194,16 @@ def main():
     print(f'[lifted] pixel -> decimated vertex snap distance: median {np.median(snap):.4f}, max {snap.max():.4f} (mesh extent '
           f'{np.ptp(V, 0).max():.3f})', flush=True)
 
-    uc, inv = np.unique(cen_v, return_inverse=True)
-    D = dijkstra_cols(G, uc, pix_v)                                             # [unique centres, M]
-    table = torch.from_numpy(D[inv])                                            # [2048, M]
+    if a.centers == 'fps':
+        coords, table = fps_centres(G, pix_v, nodes, rows, cols, safe, has, len(coords), a.fine_seg_path, a.fps_seed)
+        table = torch.from_numpy(table)
+        print(f'[lifted] --centers fps: {len(coords)} centres by geodesic farthest-point sampling on the lift [{time.time() - t0:.0f} s]', flush=True)
+    else:
+        uc, inv = np.unique(cen_v, return_inverse=True)
+        D = dijkstra_cols(G, uc, pix_v)                                             # [unique centres, M]
+        table = torch.from_numpy(D[inv])                                            # [2048, M]
     assert torch.isfinite(table).all(), 'a pixel landed off the largest component'
-    print(f'[lifted] table {tuple(table.shape)} from {len(uc)} unique centre vertices [{time.time() - t0:.0f} s]', flush=True)
+    print(f'[lifted] table {tuple(table.shape)} [{time.time() - t0:.0f} s]', flush=True)
 
     # diameter between mask-pixel vertices (double sweep, as true_diameter_2d does over visible pixels)
     pset = np.unique(pix_v); src = pset[0]; diam = 0.0
@@ -181,6 +216,8 @@ def main():
     print(f'[lifted] diameter (visible-to-visible, double sweep) {diam:.5f}; 2D table diameter {t2.get("true_diameter_2d")}', flush=True)
 
     out = dict(t2)
+    if a.centers == 'fps':
+        out.update({'coords': torch.from_numpy(coords.astype(np.int64)), 'center_mode': 'fps_lift'})
     out.update({'table': table, 'diagonal': float(table.max()), 'true_diameter_2d': diam,
                 'lifted': {'lift_path': os.path.abspath(a.lift_path), 'table_2d': os.path.abspath(a.table_2d),
                            'target_faces': a.target_faces, 'pix_map': {'nearest': 'raycast', 'triangle': 'raycast_triangle', 'splat': 'splat'}[a.pix_map], 'decimated_vertices': int(len(V)), 'largest_component_vertices': int(len(keep)),

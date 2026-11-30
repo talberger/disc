@@ -107,7 +107,8 @@ for i in ${IDS:?}; do
         [ -f $FF ] || { python -c "from PIL import Image, ImageOps; ImageOps.mirror(Image.open('$d/$tag.png')).save('$d/${tag}_flip.png')"
           t python analysis/extract_dino_sd_features.py --img_path $d/${tag}_flip.png --save_dir $d --output_path $FF --sd_frame square_pad --cpu_postprocess > $O/features_flip.log 2>&1; }
         FLIP=(--flip_weight $FLIPW --flip_features_path $FF); fi
-      [ -f ${TL%.pth}_meta.json ] && [ -f $TL ] || t python analysis/build_lifted_geodesic_table.py --lift_path $LIFT --table_2d $T2 --out_path $TL --pix_map $PM > $O/tablelifted_$ARM.log 2>&1
+      CF=(); CT=(); [ "${CENTERS:-}" = fps ] && { CF=(--centers fps --fine_seg_path $d/${tag}_fine_segments.pth); CT=(--centers_from_table); }   # CENTERS=fps (Tal, 2026-11-30): centres evenly spread on the lift
+      [ -f ${TL%.pth}_meta.json ] && [ -f $TL ] || t python analysis/build_lifted_geodesic_table.py --lift_path $LIFT --table_2d $T2 --out_path $TL --pix_map $PM ${CF[@]+"${CF[@]}"} > $O/tablelifted_$ARM.log 2>&1
       DROP=(); [ $DROPMISS = 0 ] || DROP=(--drop_pixels_mask_path ${TL%.pth}_miss.pth)   # the lift's pixels with no surface point: never trained on
       DL=$(python -c "import json; print(json.load(open('${TL%.pth}_meta.json'))['true_diameter_2d'])")
       [ -f $P2/encoder_checkpoint.pth ] || t env PYTHONUNBUFFERED=1 python phase2/train_relational_loss_l2norm.py --obj_path $OBJ --name $NAME --init_encoder_dir $P1 \
@@ -116,7 +117,7 @@ for i in ${IDS:?}; do
           --geo_table_3d_path $GEO3D --geo_table_2d_path $TL \
           --mu_mode learned --mu_scope ${MUSCOPE:-global_then_segment_aniso} --mu_lr 5e-2 ${MUSMOOTH:+--mu_smooth_weight $MUSMOOTH} --mu_fit_space abs "${NB[@]}" --mu_switch_step 150 --num_iters 149 \
           --cyc_weight 1.676e-05 --cyc_v2 --cyc_temperature 0.05 --cyc_return_all_pixels --cyc_return_stride 3 \
-          --lora_w_rank $LORA_RANK --lora_w_train_alpha $LORA_TALPHA --lora_w_l2 $LORA_L2 --lora_w_layers all --lora_w_lr 1e-3 ${AMODAL[@]+"${AMODAL[@]}"} --no_step_checkpoints ${FLIP[@]+"${FLIP[@]}"} ${DROP[@]+"${DROP[@]}"} --out_dir $P2 > $P2.train.log 2>&1
+          --lora_w_rank $LORA_RANK --lora_w_train_alpha $LORA_TALPHA --lora_w_l2 $LORA_L2 --lora_w_layers all --lora_w_lr 1e-3 ${AMODAL[@]+"${AMODAL[@]}"} --no_step_checkpoints ${FLIP[@]+"${FLIP[@]}"} ${DROP[@]+"${DROP[@]}"} ${CT[@]+"${CT[@]}"} --out_dir $P2 > $P2.train.log 2>&1
       python analysis/export_pred_f_lora_alpha.py --obj_path $OBJ --name $NAME --phase1_checkpoint $P1/encoder_checkpoint.pth \
           --lora_checkpoint $P2/encoder_checkpoint.pth --alphas $ALPHAS --out_dir $P2/alpha > /dev/null
       rm -f $P2/encoder_checkpoint*.pth $TL ${TL%.pth}_miss.pth
