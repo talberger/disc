@@ -36,6 +36,8 @@ echo "RGBA DONE, ${#L[@]} to lift"
 if [ ${#L[@]} -gt 0 ] && [ -z "${SKIP_LIFT:-}" ]; then   # the Pixal3D venv needs the pixal3d-env2 image: SKIP_LIFT=1 on other workspaces, then LIFT_ONLY=1 there
   cd /workspace/pixal3d_repo && source /workspace/envs/pixal3d/bin/activate
   HF_HUB_OFFLINE=1 HF_HOME=/workspace/.cache/huggingface python /workspace/disc/external/pixal3d/lift.py --images ${L[@]} --tags ${T[@]} --out_dir $G/raw --low_vram
-  for t in ${T[@]}; do python /workspace/disc/external/pixal3d/remesh_lift.py --lifts $G/raw/${t}_lift.pth --out_dir $G; done
+  # AMRMRAW=1: drop the raw lift once its remeshed copy exists (PVC space, full runs)
+  for t in ${T[@]}; do python /workspace/disc/external/pixal3d/remesh_lift.py --lifts $G/raw/${t}_lift.pth --out_dir $G || echo "REMESH FAIL $t"
+    [ -n "${AMRMRAW:-}" ] && [ -f $G/${t}_lift.pth ] && rm -f $G/raw/${t}_lift.pth $G/raw/${t}_lift_check.png; done
 fi
 echo AMALT ALL DONE
