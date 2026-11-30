@@ -130,7 +130,7 @@ for i in ${IDS:?}; do
   done
   unset RUN_OF
   python analysis/eval_lvis_ours.py --run_dir $d --tag $tag --obj_path $OBJ --name $NAME --geodesics_path $GEO228 --out_json $O/eval_all.json \
-      "${EV[@]}" > $O/eval_all.log 2>&1
+      --pixel_features_path $F "${EV[@]}" > $O/eval_all.log 2>&1
   python -c "
 import json; r = json.load(open('$O/eval_all.json'))['arms']
 print('STAGE1 RAY $i: ' + ' | '.join('%s %.1f' % (a, v['soft_snap']['all']['mean']) for a, v in r.items()))"
