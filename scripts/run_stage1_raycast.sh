@@ -57,6 +57,9 @@ backproj() {   # $1 = arm, $2 = its pred_f -> $B/lvis<i>_<arm>_backproj.png (the
 for i in ${IDS:?}; do
   d=$RUNS/lvis$i; L=$LROOT/lvis$i; O=$L/$OUT; B=$L/backproj; [ $OUT = stage1_ray ] || B=$O/backproj; mkdir -p $O $B; tag=lvis$i
   T2=$d/${tag}_mask_geo_table_2d_seed0.pth; F=$d/${tag}_pix_sdsquare_fuse16.pth
+  # PRIVFEAT=1 (2026-11-30): this run's own features + 2D table under $O, so runs of other OUTs on the same instance at the same time
+  # cannot delete them under it (LEAN/KEEP=0 removes $T2 $F at the end of each instance)
+  [ "${PRIVFEAT:-0}" = 1 ] && { T2=$O/${tag}_mask_geo_table_2d_seed0.pth; F=$O/${tag}_pix_sdsquare_fuse16.pth; }
   # split-mask bears: the full run's amodal mask is the geodesic domain of the 2D table AND of the training (as run_lvis_worker.py /
   # run_lifted_instance.sh); without it the training stops at "segment 1 has no out-of-segment pixel" (7107, 206034; 2026-11-09)
   AMODAL=(); [ -f $d/${tag}_amodal_mask.pth ] && AMODAL=(--geodesic_domain_mask_path $d/${tag}_amodal_mask.pth)
@@ -76,7 +79,7 @@ for i in ${IDS:?}; do
   [ -f $F ] || t python analysis/extract_dino_sd_features.py --img_path $d/$tag.png --save_dir $d --output_path $F --sd_frame square_pad --cpu_postprocess > $O/features.log 2>&1
   [ -f $O/meta_2d_fullrun.json ] || [ ! -f $d/${tag}_mask_geo_table_2d_seed0_meta.json ] || cp $d/${tag}_mask_geo_table_2d_seed0_meta.json $O/meta_2d_fullrun.json
   [ -f $T2 ] || t python analysis/build_geodesic_tables.py --obj_path $OBJ --name $NAME --skip_3d --object_mask_path $d/${tag}_mask.pth \
-      --fine_seg_path $d/${tag}_fine_segments.pth ${AMODAL[@]+"${AMODAL[@]}"} --num_center_pixels 2048 --seed 0 --true_diameter --out_dir $d > $O/table2d.log 2>&1
+      --fine_seg_path $d/${tag}_fine_segments.pth ${AMODAL[@]+"${AMODAL[@]}"} --num_center_pixels 2048 --seed 0 --true_diameter --out_dir $(dirname $T2) > $O/table2d.log 2>&1
   NSEG=$(python -c "import torch; print(int((torch.unique(torch.as_tensor(torch.load('$d/${tag}_fine_segments.pth'))) > 0).sum()))")
   if [ $NSEG -eq 1 ]; then NB=(--num_neighbors_in_segment 16 --num_neighbors_out_segment 0 --switch_nin 16 --switch_nout 0)
   else NB=(--num_neighbors_in_segment 8 --num_neighbors_out_segment 8 --switch_nin 16 --switch_nout 0); fi
