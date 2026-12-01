@@ -9,6 +9,7 @@ ap = argparse.ArgumentParser(); ap.add_argument('--jobs', required=True); ap.add
 ap.add_argument('--caption', default='a {c}', help='{c} = the class'); ap.add_argument('--cfg_text', type=float, default=1.0)
 ap.add_argument('--cfg_image', type=float, default=1.0); ap.add_argument('--erode', type=int, default=1, help="app.py's erode_kernel_size: the visible mask is eroded by this kernel (1 = none)")
 ap.add_argument('--strength', type=float, default=1.0); ap.add_argument('--suffix', default='syn', help='samples -> <tag>_amodal_samples_<suffix>.npz')
+ap.add_argument('--input_suffix', default='_1024', help="reads <tag>_amodal_input<input_suffix>.npz (prep_amodal_input.py --suffix; e.g. a wider --margin)")
 ap.add_argument('--pad', type=float, default=0.0, help='white margin added on each side, as a fraction of max(H, W), so an animal that fills the crop '
                 'has background around it; the output is cut back to the original crop (the padded RGBA is kept as preds_pad / amodal_pad)')
 a = ap.parse_args(); jobs = [l.split() for l in open(a.jobs) if l.strip()]; dev = 'cuda'
@@ -23,7 +24,7 @@ post = lambda latent, *args: (dec.vae.decode(latent).sample.sigmoid().round(),)
 for d, t, c in jobs:
     f = f'{d}/{t}_amodal_samples_{a.suffix}.npz'
     if os.path.exists(f): continue
-    torch.manual_seed(a.seed); g = np.load(f'{d}/{t}_amodal_input_1024.npz'); t0 = time.time()
+    torch.manual_seed(a.seed); g = np.load(f'{d}/{t}_amodal_input{a.input_suffix}.npz'); t0 = time.time()
     image0 = torch.from_numpy(g['image']).permute(2, 0, 1).float() / 255.; mask0 = torch.from_numpy(g['mask'] > 127).float()
     if a.erode > 1: mask0 = 1 - F.max_pool2d((1 - mask0)[None, None], a.erode, 1, a.erode // 2)[0, 0]   # app.py's dilate_opt on 1 - mask
     p = int(round(a.pad * max(image0.shape[1:]))); H0, W0 = image0.shape[1:]
