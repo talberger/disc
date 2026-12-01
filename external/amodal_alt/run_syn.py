@@ -9,6 +9,8 @@ ap = argparse.ArgumentParser(); ap.add_argument('--jobs', required=True); ap.add
 ap.add_argument('--caption', default='a {c}', help='{c} = the class'); ap.add_argument('--cfg_text', type=float, default=1.0)
 ap.add_argument('--cfg_image', type=float, default=1.0); ap.add_argument('--erode', type=int, default=1, help="app.py's erode_kernel_size: the visible mask is eroded by this kernel (1 = none)")
 ap.add_argument('--strength', type=float, default=1.0); ap.add_argument('--suffix', default='syn', help='samples -> <tag>_amodal_samples_<suffix>.npz')
+ap.add_argument('--pad', type=float, default=0.0, help='white margin added on each side, as a fraction of max(H, W), so an animal that fills the crop '
+                'has background around it; the output is cut back to the original crop (the padded RGBA is kept as preds_pad / amodal_pad)')
 a = ap.parse_args(); jobs = [l.split() for l in open(a.jobs) if l.strip()]; dev = 'cuda'
 from trainer_deocclusion_pseudo import InpaintingTrainer
 from trainer_deocclusion_pseudo_decoder import RGBADecoderTrainer
@@ -24,6 +26,8 @@ for d, t, c in jobs:
     torch.manual_seed(a.seed); g = np.load(f'{d}/{t}_amodal_input_1024.npz'); t0 = time.time()
     image0 = torch.from_numpy(g['image']).permute(2, 0, 1).float() / 255.; mask0 = torch.from_numpy(g['mask'] > 127).float()
     if a.erode > 1: mask0 = 1 - F.max_pool2d((1 - mask0)[None, None], a.erode, 1, a.erode // 2)[0, 0]   # app.py's dilate_opt on 1 - mask
+    p = int(round(a.pad * max(image0.shape[1:]))); H0, W0 = image0.shape[1:]
+    if p: image0 = F.pad(image0, (p, p, p, p), value=1.0); mask0 = F.pad(mask0, (p, p, p, p), value=0.0)
     H, W = image0.shape[1:]; s = 512 / max(H, W)
     al = F.interpolate(torch.cat([image0, mask0[None]])[None], size=(int(H * s), int(W * s)), mode='bilinear', align_corners=False)[0]
     al = F.pad(al, (0, 512 - al.shape[-1], 0, 512 - al.shape[-2]), value=0); image, mm = al.split([3, 1]); mm = (mm > 0.5).float()
@@ -36,5 +40,7 @@ for d, t, c in jobs:
                                       postprocess_latent=post, strength=a.strength, initial_latent=system.latent_scale_fn(system.vae.encode(cai[None].contiguous().to(dev) * 2 - 1)))
         rgba = put_back(torch.cat([cai2, cam2], 1)[0].cpu().float(), H, W, bbox)
     am = (rgba[3] > 0.5).numpy(); rgb = (rgba[:3].clamp(0, 1).permute(1, 2, 0).numpy() * 255).astype(np.uint8); rgb[~am] = 255
-    np.savez_compressed(f, preds=rgb[None], amodal=am[None]); print(t, f'{time.time() - t0:.0f} s, mask {int(am.sum())}', flush=True)
+    extra = {'preds_pad': rgb[None], 'amodal_pad': am[None]} if p else {}
+    if p: rgb, am = rgb[p:p + H0, p:p + W0], am[p:p + H0, p:p + W0]
+    np.savez_compressed(f, preds=rgb[None], amodal=am[None], **extra); print(t, f'{time.time() - t0:.0f} s, mask {int(am.sum())} ({100 * am.mean():.0f}% of crop)', flush=True)
 print('SYN AMODAL DONE')
