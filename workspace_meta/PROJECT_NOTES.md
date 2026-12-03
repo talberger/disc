@@ -74,6 +74,7 @@ Goal (long-term): dense correspondence between an image and a 3D object.
 2. Itai expected 3D (FPS-on-lift) centre sampling to help; for us it did not -> find out why, check for an implementation mistake.
 3. LoRA variants: non-zero init (maybe still low rank), add noise.
 4. Replace LoRA with a full-rank residual.
+5. Read the paper Rotem sent. 6. Fill the GitLab registration form.
 - Run:ai cleanup (Tal OK): deleted mover (Failed), gpu2, gpu3, gpu3x, pvc-copy, big, sam3d-install, pixal3d-env/env2/big. Left: w1, w2,
   gpu1x, s3d, mover2 (all Stopped). s3d was auto-stopped 12-02 ~00:15Z, so the SynergyAmodal env on its local disk is likely gone.
 
