@@ -835,7 +835,7 @@ def sample_distance_band_neighbors(index, k_per_band):
     """k_per_band neighbours from EACH band, per centre, with replacement (pools are hundreds to thousands of
     pixels, so a repeat is rare). Returns int64 [n, B * k_per_band, 2] (row, col), CPU, band-major on the
     neighbour axis: [band 0 x k, band 1 x k, ...]."""
-    n, B = index.count.shape
+    n, B = index.src_band.shape                                                   # B = bands drawn from (1 with --near_only)
     sb = index.src_band.unsqueeze(2).expand(n, B, k_per_band)                  # [n, B, k]
     cnt = index.count.gather(1, sb.reshape(n, -1)).view(n, B, k_per_band)
     off = index.offset.gather(1, sb.reshape(n, -1)).view(n, B, k_per_band)

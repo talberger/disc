@@ -707,12 +707,18 @@ def train(args):
         if not args.geodesic or args.resample_centers or args.fixed_neighbors or args.mu_scope == 'dual_global_local_aniso':
             raise ValueError('--neighbor_sampling distance_bands needs --geodesic, and is not implemented with '
                              '--resample_centers / --fixed_neighbors / dual_global_local_aniso')
-        if num_neighbors != (len(args.band_quantiles) + 1) * args.band_k:
+        _nb = 1 if args.near_only else len(args.band_quantiles) + 1
+        if args.near_only and len(args.band_quantiles) != 1:
+            raise ValueError('--near_only takes ONE --band_quantiles value (the near-ring edge, e.g. 0.05)')
+        if num_neighbors != _nb * args.band_k:
             raise ValueError('--neighbor_sampling distance_bands: in + out neighbours (%d) must equal %d bands x --band_k %d'
-                             % (num_neighbors, len(args.band_quantiles) + 1, args.band_k))
+                             % (num_neighbors, _nb, args.band_k))
         _pix = torch.from_numpy(np.argwhere(geodesic_safe_mask)).long()
         band_idx = DistanceBandIndex(geo_table_2d, coords, _pix, torch.as_tensor(pixel_to_node), quantiles=args.band_quantiles,
                                      seed=args.train_seed)
+        if args.near_only:   # Tal 2026-12-03: all neighbours from the near ring only (one ellipse per centre with center_band_aniso)
+            band_idx.src_band = band_idx.src_band[:, :1].contiguous()
+            band_idx.n_bands = 1
         _c = band_idx.count.float()
         print('  DISTANCE BANDS: %d centres x %d candidate pixels, edges %s (table units; diameter %.1f), '
               'pixels per band per centre: median %s, min %s; %d empty (centre, band) -> nearest band'
@@ -1938,6 +1944,9 @@ if __name__ == '__main__':
                              "every centre; segments are not used. Needs --geodesic, the neighbour count must equal "
                              "--num_neighbors_in_segment + --num_neighbors_out_segment (e.g. 18 + 0 for 3 x 6).")
     parser.add_argument('--band_k', type=int, default=6)
+    parser.add_argument('--near_only', action='store_true',
+                        help='distance_bands: draw ALL --band_k neighbours from the nearest band only, its edge = the single '
+                             '--band_quantiles value (e.g. 0.05 = the nearest 5%% of all centre->pixel distances) (Tal, 2026-12-03)')
     parser.add_argument('--mu_smooth_weight', type=float, default=0.0,
                         help='--mu_scope center_band_aniso: weight of mean ||p_c,b - p_c\',b||^2 over each centre c and its --mu_smooth_k '
                              'nearest centres c\' (same band b; p = the 3 ellipse params) -- distance-band stage C (Tal, 2026-11-29)')
