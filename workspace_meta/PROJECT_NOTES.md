@@ -69,6 +69,14 @@ Result: **405 KB -> 132 KB (-67%)**. What changed, and the rule used:
 Advisor: Itai Lang. Baseline: BSB (`threedle/bsb`), which we are extending.
 Goal (long-term): dense correspondence between an image and a 3D object.
 
+## 2026-12-03 (MAC) — MEETING WITH ITAI 12-02: NEW TASKS (Obsidian `Meetings/2026-12-02 Itai`)
+1. Another run: train with NEAR neighbours only.
+2. Itai expected 3D (FPS-on-lift) centre sampling to help; for us it did not -> find out why, check for an implementation mistake.
+3. LoRA variants: non-zero init (maybe still low rank), add noise.
+4. Replace LoRA with a full-rank residual.
+- Run:ai cleanup (Tal OK): deleted mover (Failed), gpu2, gpu3, gpu3x, pvc-copy, big, sam3d-install, pixal3d-env/env2/big. Left: w1, w2,
+  gpu1x, s3d, mover2 (all Stopped). s3d was auto-stopped 12-02 ~00:15Z, so the SynergyAmodal env on its local disk is likely gone.
+
 ## 2026-11-29 (MAC) — DIRECTION CLOSED: GENIA / WT / PIXAL3D+SAM 3D FUSION; BACK TO THE MAIN RECIPE (session 376f0a1d)
 - Tal closed this direction (11-29): stay with amodal + Pixal3D (alpha 1, L2 3e-4). Obsidian: Experiments/2026-11-26 GenIA and World Tracing.md.
 - bp10 figures (all methods, checker16 key, SHIC): data/densepose_lvis/sam3d_failures/newmethods/bp10/. Back-projection transparency was
