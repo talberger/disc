@@ -83,6 +83,11 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   is a fair comparison; vs the paper's elephant number we are behind.
 - Near-ring result (20 typical, mean soft-snap): SHIC 15.8, SynergyAmodal 17.0, Syn3D 18.4, near5 23.6, near2 24.0, near1 24.5 (zs 26.7).
   Near-only barely moves off zero-shot (often identical) -> not worth the 60. Table script /workspace/newm/neartab.py.
+  Backproj grids `newmethods/near/near_bp_{bear,horse,elephant}.png` (SHIC/zs re-blended to 0.7 like ours; no key column -- Tal).
+- Leg study horse 164135 seg 3 (Tal; like the 09-24 figure): near 5/2/1% run on it (score 13.3 = zs). `newmethods/near/leg164_seg3_near.png`
+  (pred_f rebuilt from lora_state.pth: LEAN deletes pred_f, `export_pred_f_lora_alpha.py --lora_checkpoint <alpha>/lora_state.pth` works).
+  argmax front x-/x+ and mixed: ZS 32/68 mixed 56% | SynergyAmodal 100/0 mixed 1% | Syn3D 100/0 mixed 10% | near5 18/82 mixed 37% |
+  near2 16/84 26% | near1 14/86 21%. Near keeps the ZS "bridge" (top on x-, the rest on x+); full bands put the whole leg on x-.
 - Bear 5459 study: SynergyAmodal alpha took in the rock -> lift shattered (8707 comps, 37% of mask px on the main piece, IoU 0.74) vs
   old pix2gestalt lift re-run (seed 42) IoU 0.88, 85% on main piece. Near-ring runs NEAR=0.05/0.02/0.01 on 20 typical instances
   (/workspace/newm/near20_ids.tsv, OUT=stage1_near05/02/01, script /workspace/newm/s1_near.sh) started 12-03 on w1/w2/gpu1x.
