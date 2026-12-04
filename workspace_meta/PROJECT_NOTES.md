@@ -75,7 +75,14 @@ Goal (long-term): dense correspondence between an image and a 3D object.
 - Our "SHIC 26.0" is NOT a paper number: instance-weighted mean over our 1120 bear/horse/elephant instances. Per class ours vs paper:
   bear 32.9 vs 33.0 OK, horse 23.3 vs 23.3 OK, **elephant 26.5 vs 23.9 = MISMATCH (+2.6), not explained yet** -> our elephant "win"
   (25.9 vs 26.5) is not established. 3-class class-mean: paper SHIC 26.7, our SHIC 27.6, ours (SynergyAmodal) 28.1.
-- NEXT: find why SHIC elephant differs (checkpoint? mesh / geodesic normalisation? instance set?).
+- **Elephant gap checked (12-04), our protocol is NOT the cause:** (1) DensePose OFFICIAL geodists_elephant_5002 (read as raw f8 at
+  byte offset 151, NOT unpickled) vs our heat table: corr 0.997, same scale (official max 2.28 = 228/100) -> SHIC elephant with official
+  geodesics 26.52 (ours 26.37). (2) SHIC elephant.obj vertex order == elephant_5002 (corr of the two tables by index). (3) All elephant
+  anns ref_model elephant_5002. (4) Other split ds1_val (`--split`): elephant 26.95, bear 35.59, horse 21.95 -> no split gives 23.9.
+  SHIC repo has no eval code / no elephant issue. Most likely the RELEASED elephant weights != the paper's model. Ours vs released SHIC
+  is a fair comparison; vs the paper's elephant number we are behind.
+- Near-ring result (20 typical, mean soft-snap): SHIC 15.8, SynergyAmodal 17.0, Syn3D 18.4, near5 23.6, near2 24.0, near1 24.5 (zs 26.7).
+  Near-only barely moves off zero-shot (often identical) -> not worth the 60. Table script /workspace/newm/neartab.py.
 - Bear 5459 study: SynergyAmodal alpha took in the rock -> lift shattered (8707 comps, 37% of mask px on the main piece, IoU 0.74) vs
   old pix2gestalt lift re-run (seed 42) IoU 0.88, 85% on main piece. Near-ring runs NEAR=0.05/0.02/0.01 on 20 typical instances
   (/workspace/newm/near20_ids.tsv, OUT=stage1_near05/02/01, script /workspace/newm/s1_near.sh) started 12-03 on w1/w2/gpu1x.
