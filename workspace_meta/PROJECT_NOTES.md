@@ -69,6 +69,17 @@ Result: **405 KB -> 132 KB (-67%)**. What changed, and the rule used:
 Advisor: Itai Lang. Baseline: BSB (`threedle/bsb`), which we are extending.
 Goal (long-term): dense correspondence between an image and a 3D object.
 
+## 2026-12-04 (MAC) — SHIC PAPER TABLE 1 vs OUR SHIC COLUMN (Tal asked; read from arXiv 2407.18907 HTML)
+- Paper Table 1 (DensePose-LVIS, geodesic error, Average = mean of 7 CLASSES): SHIC horse 23.3, bear 33.0, elephant 23.9, avg 24.9;
+  CSE 24.1/35.7/26.1 avg 26.6; zero-shot SD-DINO 37.2/48.2/36.0 avg 36.2.
+- Our "SHIC 26.0" is NOT a paper number: instance-weighted mean over our 1120 bear/horse/elephant instances. Per class ours vs paper:
+  bear 32.9 vs 33.0 OK, horse 23.3 vs 23.3 OK, **elephant 26.5 vs 23.9 = MISMATCH (+2.6), not explained yet** -> our elephant "win"
+  (25.9 vs 26.5) is not established. 3-class class-mean: paper SHIC 26.7, our SHIC 27.6, ours (SynergyAmodal) 28.1.
+- NEXT: find why SHIC elephant differs (checkpoint? mesh / geodesic normalisation? instance set?).
+- Bear 5459 study: SynergyAmodal alpha took in the rock -> lift shattered (8707 comps, 37% of mask px on the main piece, IoU 0.74) vs
+  old pix2gestalt lift re-run (seed 42) IoU 0.88, 85% on main piece. Near-ring runs NEAR=0.05/0.02/0.01 on 20 typical instances
+  (/workspace/newm/near20_ids.tsv, OUT=stage1_near05/02/01, script /workspace/newm/s1_near.sh) started 12-03 on w1/w2/gpu1x.
+
 ## 2026-12-03 (MAC) — MEETING WITH ITAI 12-02: NEW TASKS (Obsidian `Meetings/2026-12-02 Itai`)
 1. Another run: train with NEAR neighbours only.
 2. Itai expected 3D (FPS-on-lift) centre sampling to help; for us it did not -> find out why, check for an implementation mistake.
