@@ -88,6 +88,10 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   (pred_f rebuilt from lora_state.pth: LEAN deletes pred_f, `export_pred_f_lora_alpha.py --lora_checkpoint <alpha>/lora_state.pth` works).
   argmax front x-/x+ and mixed: ZS 32/68 mixed 56% | SynergyAmodal 100/0 mixed 1% | Syn3D 100/0 mixed 10% | near5 18/82 mixed 37% |
   near2 16/84 26% | near1 14/86 21%. Near keeps the ZS "bridge" (top on x-, the rest on x+); full bands put the whole leg on x-.
+  Why near = zs 13.29 on 164135: the 3 GT points get the SAME predicted vertices as zs (2735/609/3404) -- training did move the map
+  (leg figure differs) but not at those points. Near loss is ~5-15x smaller than full bands (start 1.8e-4 / 1.0e-4 / 6.5e-5 vs 9.6e-4)
+  -> weak gradient, so 5/2/1% all stay near zs and close to each other. (synfull and Syn3D also give identical vertices here, 12.53.)
+- viewer.html: images loaded with ?t=<now> (Chrome showed the cached old grid with the mask column); new zoom button "fit height".
 - Bear 5459 study: SynergyAmodal alpha took in the rock -> lift shattered (8707 comps, 37% of mask px on the main piece, IoU 0.74) vs
   old pix2gestalt lift re-run (seed 42) IoU 0.88, 85% on main piece. Near-ring runs NEAR=0.05/0.02/0.01 on 20 typical instances
   (/workspace/newm/near20_ids.tsv, OUT=stage1_near05/02/01, script /workspace/newm/s1_near.sh) started 12-03 on w1/w2/gpu1x.
