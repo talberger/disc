@@ -96,6 +96,8 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   (SynergyAmodal 12.5/14.0/10.0, zs 13.3/70.0/47.8). Why near barely moved: Adam is scale-free -> relational vs LoRA-L2 ratio matters;
   near dw_l2 0.009 vs bands 0.23 (L2 wins), mu absorbs (aniso up to 9.2). Leg seg3 x-/x+: rings 10/20/33 -> 28/72, 46/54, 51/49 (bridge
   stays); w30 -> 3/97 (one clean line on the WRONG leg, like 09-24 global/grid). Figures newmethods/near/{near3_bp,leg164_seg3_near2_wide}.png.
+- near 1% x30 (Tal; OUT stage1_near01w30): 164135 13.3 (=zs), 96637 56.2, 168182 27.6; leg seg3 x-/x+ 3/97, mixed 11% (wrong leg, like
+  2% x30). zs backproj VERIFIED: regenerated now for 164135 from phase-1 pred_f -> identical to the 11-11 image after opacity match.
 - viewer.html: images loaded with ?t=<now> (Chrome showed the cached old grid with the mask column); new zoom button "fit height".
 - Bear 5459 study: SynergyAmodal alpha took in the rock -> lift shattered (8707 comps, 37% of mask px on the main piece, IoU 0.74) vs
   old pix2gestalt lift re-run (seed 42) IoU 0.88, 85% on main piece. Near-ring runs NEAR=0.05/0.02/0.01 on 20 typical instances
