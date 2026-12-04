@@ -113,6 +113,8 @@ def main():
     for variant in args.variants.split(','):
         errs, per_inst = [], []
         for a in anns:
+            if not a.get('dp_vertex') or len(a['dp_vertex']) != len(a['dp_x']):
+                continue                                         # ds1_val has a few instances with no vertex labels
             img = get_image(imgs[a['image_id']])
             crop, (cx, cy, cw, ch) = make_crop(img, a, variant)
             with torch.no_grad():
@@ -125,7 +127,7 @@ def main():
             grid = torch.tensor(np.stack([u, v], -1), dtype=torch.float32, device=dev)[None, None]
             emb = F.grid_sample(feats, grid, mode='bilinear', align_corners=False)[0, :, 0].T  # [P,16]
             pred = (emb @ shape_feats.T).argmax(1).cpu().numpy()
-            e = G[np.array(a['dp_vertex']) - 0, pred]
+            e = G[np.asarray(a['dp_vertex'], dtype=np.int64), pred]
             errs.extend(e.tolist()); per_inst.append(float(e.mean()))
         results[variant] = {'mean_point': float(np.mean(errs)), 'mean_instance': float(np.mean(per_inst)),
                             'median_point': float(np.median(errs)), 'n_points': len(errs),
