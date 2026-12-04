@@ -91,6 +91,11 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   Why near = zs 13.29 on 164135: the 3 GT points get the SAME predicted vertices as zs (2735/609/3404) -- training did move the map
   (leg figure differs) but not at those points. Near loss is ~5-15x smaller than full bands (start 1.8e-4 / 1.0e-4 / 6.5e-5 vs 9.6e-4)
   -> weak gradient, so 5/2/1% all stay near zs and close to each other. (synfull and Syn3D also give identical vertices here, 12.53.)
+- Bigger rings + stronger near loss (Tal: 3 instances only; /workspace/newm/near3.sh, OUT stage1_near10/20/33, stage1_near02w10/w30 = RELW):
+  164135 / 96637 / 168182: near10 11.3/68.8/29.5, near20 11.8/68.4/25.9, near33 10.6/24.0/25.1, w10 13.0/35.5/28.3, w30 12.0/12.1/25.9
+  (SynergyAmodal 12.5/14.0/10.0, zs 13.3/70.0/47.8). Why near barely moved: Adam is scale-free -> relational vs LoRA-L2 ratio matters;
+  near dw_l2 0.009 vs bands 0.23 (L2 wins), mu absorbs (aniso up to 9.2). Leg seg3 x-/x+: rings 10/20/33 -> 28/72, 46/54, 51/49 (bridge
+  stays); w30 -> 3/97 (one clean line on the WRONG leg, like 09-24 global/grid). Figures newmethods/near/{near3_bp,leg164_seg3_near2_wide}.png.
 - viewer.html: images loaded with ?t=<now> (Chrome showed the cached old grid with the mask column); new zoom button "fit height".
 - Bear 5459 study: SynergyAmodal alpha took in the rock -> lift shattered (8707 comps, 37% of mask px on the main piece, IoU 0.74) vs
   old pix2gestalt lift re-run (seed 42) IoU 0.88, 85% on main piece. Near-ring runs NEAR=0.05/0.02/0.01 on 20 typical instances
