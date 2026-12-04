@@ -18,23 +18,28 @@ ap.add_argument('--box', type=int, nargs=4, default=None, metavar=('R0', 'R1', '
 ap.add_argument('--name', default=None, help='title/stats tag, default seg<N>')
 ap.add_argument('--pred_rel', default='alpha/alpha0.5/pred_f.pth', help='default = the production LORA-W reading (alpha 0.5, as the eval); pred_f.pth = full LORA')
 ap.add_argument('--cols', type=int, nargs='+', default=None, help='keep only these columns, 1-based (Tal 2026-10-22: 2 3 4)')
+ap.add_argument('--features_path', default=None, help='pixel features (stage-1 LEAN runs delete theirs; Tal 2026-12-04: re-extracted once)')
 ap.add_argument('--fs', type=int, default=8, help='title/label font size (Tal 2026-09-28: 18 for readability)')
 a = ap.parse_args(); dev = 'cuda'
 plt.rcParams.update({'xtick.labelsize': a.fs, 'ytick.labelsize': a.fs, 'axes.labelsize': a.fs})
 cfg = json.load(open(os.path.join(a.run_dirs[0], 'run_config.json')))
-geo2 = torch.load(cfg['geo_table_2d_path'], map_location='cpu'); coords = geo2['coords'].long()
 fs = torch.load(cfg['fine_seg_path'], map_location='cpu').numpy().copy()
-fs[~geo2['geodesic_safe_mask'].numpy().astype(bool)] = 0
+if os.path.exists(cfg['geo_table_2d_path']):
+    geo2 = torch.load(cfg['geo_table_2d_path'], map_location='cpu'); coords = geo2['coords'].long()
+    fs[~geo2['geodesic_safe_mask'].numpy().astype(bool)] = 0
+else:                                     # stage-1 LEAN run: table deleted -> object mask, no centres drawn
+    fs[~torch.as_tensor(torch.load(cfg['object_mask_path'], map_location='cpu')).numpy().astype(bool)] = 0
+    coords = torch.zeros((0, 2), dtype=torch.long)
 _ip = cfg['fine_seg_path'].replace('_fine_segments.pth', '.png')
 if not _ip.endswith('.png'): _ip = cfg['object_mask_path'].replace('_mask.pth', '.png')   # other map names (VLPart): the photo next to the mask
 img = plt.imread(_ip)
 V = loadmesh(dir=cfg['obj_path'], name='mesh', load_rings=False).vertices.to(dev); Vc = V.cpu().numpy()
-vpart = part_of(Vc); pix = torch.load(cfg['pix_dino_features_path'], map_location='cpu')
+vpart = part_of(Vc); pix = torch.load(a.features_path or cfg['pix_dino_features_path'], map_location='cpu')
 sel = fs == a.seg
 if a.box: _b = np.zeros_like(sel); _b[a.box[0]:a.box[1] + 1, a.box[2]:a.box[3] + 1] = True; sel &= _b
 rr, cc = np.nonzero(sel)
-cmask = sel[coords[:, 0], coords[:, 1]]; C = coords[torch.from_numpy(cmask)].numpy()
-cpos = {(r, c): i for i, (r, c) in enumerate(zip(rr, cc))}; ci = np.array([cpos[(r, c)] for r, c in C])
+cmask = sel[coords[:, 0], coords[:, 1]] if len(coords) else np.zeros(0, bool); C = coords[torch.from_numpy(cmask)].numpy().reshape(-1, 2)
+cpos = {(r, c): i for i, (r, c) in enumerate(zip(rr, cc))}; ci = np.array([cpos[(r, c)] for r, c in C], dtype=int)
 cnum = np.empty(len(C), int); cnum[np.argsort(C[:, 0], kind='stable')] = np.arange(len(C))   # centre number = rank by image row
 r0, r1, c0, c1 = rr.min() - 12, rr.max() + 12, cc.min() - 12, cc.max() + 12
 rown = (rr - rr.min()) / max(rr.max() - rr.min(), 1); cmap = plt.cm.viridis
