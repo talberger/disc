@@ -86,18 +86,24 @@ def main():
     ap.add_argument('--class_name', default='bear')
     ap.add_argument('--out_dir', required=True)
     ap.add_argument('--variants', default='bbox,square,square_mask')
+    ap.add_argument('--split', default='ds2_val', help='ds2_val (Table 1 protocol) or ds1_val (check, 2026-12-04)')
+    ap.add_argument('--geo_path', default=None, help='optional [V,V] .npy geodesics (e.g. DensePose official, raw units) '
+                    'used instead of our heat table; rescaled so its max = 228')
     ap.add_argument('--device', default='cuda' if torch.cuda.is_available() else 'cpu')
     args = ap.parse_args()
     os.makedirs(args.out_dir, exist_ok=True)
     dev = torch.device(args.device)
 
-    anns, imgs = load_instances(args.class_name)
+    anns, imgs = load_instances(args.class_name, args.split)
     print(f'{args.class_name}: {len(anns)} instances, {len({a["image_id"] for a in anns})} images, '
           f'{sum(len(a["dp_x"]) for a in anns)} points')
 
     enc, shape_feats, verts, faces = load_shic(args.class_name, dev)
     gpath = os.path.join(args.out_dir, f'{args.class_name}_heat_geodesics_228.npy')
-    if os.path.exists(gpath):
+    if args.geo_path:
+        G = np.load(args.geo_path).astype(np.float64)
+        G = G * (228.0 / G.max())
+    elif os.path.exists(gpath):
         G = np.load(gpath)
     else:
         G = heat_geodesics(verts.astype(np.float64), faces.astype(np.int64))
@@ -126,7 +132,8 @@ def main():
                             'per_instance': {str(a['id']): m for a, m in zip(anns, per_inst)}}
         print(f'{variant:12s}  geodesic error mean {np.mean(errs):6.2f}  (median {np.median(errs):6.2f}, '
               f'mean of instance means {np.mean(per_inst):6.2f}, n={len(errs)})')
-    json.dump(results, open(os.path.join(args.out_dir, 'results.json'), 'w'), indent=1)
+    json.dump(results, open(os.path.join(args.out_dir, 'results.json' if args.split == 'ds2_val' and not args.geo_path
+              else f'results_{args.split}{"_geo" if args.geo_path else ""}.json'), 'w'), indent=1)
 
 
 if __name__ == '__main__':
