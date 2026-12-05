@@ -102,7 +102,8 @@ for i in ${IDS:?}; do
     NB=(--num_neighbors_in_segment 18 --num_neighbors_out_segment 0 --switch_nin 18 --switch_nout 0 \
         --neighbor_sampling distance_bands --band_k 18 --near_only --band_quantiles ${NEAR:?GN needs NEAR} --gn_near_weight ${GNW:-1})
     MUSCOPE=global_near_aniso
-    case $GN in seq) NB+=(--gn_global_k 18 --gn_near_k 0 --gn_switch_step 150); NITER=298;;
+    # GNSW = first near step (default 150), GNITER = total steps (default 298): e.g. GNSW=101 GNITER=200 = 100 global + 100 near
+    case $GN in seq) NB+=(--gn_global_k 18 --gn_near_k 0 --gn_switch_step ${GNSW:-150}); NITER=${GNITER:-298};;
       global) NB+=(--gn_global_k 18 --gn_near_k 0);;   # global only, 18 uniform neighbours = stage 1 of seq (NEAR only builds the unused ring)
       *) NB+=(--gn_global_k 9 --gn_near_k 9);; esac
   fi
