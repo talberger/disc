@@ -1162,6 +1162,7 @@ def train(args):
     # amount of RNG the setup above consumed.
     torch.manual_seed(args.train_seed + 1)
 
+    gn_anchor = None
     for step in range(1, args.num_iters + 1):
         optimizer.zero_grad()
 
@@ -1246,6 +1247,10 @@ def train(args):
                 if step == args.gn_switch_step:
                     with torch.no_grad():
                         mu_aniso[1:] = mu_aniso[0]        # every near ellipse starts at the global one
+                        # the L2 pulls toward the END OF THE GLOBAL STAGE from here, not toward phase 1 (pulled to phase 1 it
+                        # erased the global stage: dw_l2 0.25 -> 0.001 in 149 near steps, 2026-12-05)
+                        gn_anchor = {id(m): (args.lora_w_train_alpha * m.delta_weight()).detach().clone()
+                                     for m in encoder.modules() if hasattr(m, 'lora_A')}
                     print('  step %d: SWITCH global -> near ring (%d neighbours), near ellipses init = global %s'
                           % (step, _K, [round(x, 3) for x in mu_aniso[0].tolist()]))
             gn_nk = _K - gn_gk
@@ -1681,7 +1686,8 @@ def train(args):
             smooth_loss = (_P.unsqueeze(1) - _P[mu_knn]).pow(2).sum(-1).mean()
             loss = loss + args.mu_smooth_weight * smooth_loss
         if args.lora_w_l2 > 0.0:   # 2026-11-18 (Tal): L2-SP-style pull toward phase-1, so the matching reads at the trained alpha
-            dw_l2 = sum((args.lora_w_train_alpha * m.delta_weight()).pow(2).sum()
+            dw_l2 = sum((args.lora_w_train_alpha * m.delta_weight()
+                         - (gn_anchor[id(m)] if gn_anchor is not None else 0)).pow(2).sum()
                         for m in encoder.modules() if hasattr(m, 'lora_A'))
             loss = loss + args.lora_w_l2 * dw_l2
 
