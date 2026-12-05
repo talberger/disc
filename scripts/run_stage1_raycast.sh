@@ -60,6 +60,10 @@ for i in ${IDS:?}; do
   # PRIVFEAT=1 (2026-11-30): this run's own features + 2D table under $O, so runs of other OUTs on the same instance at the same time
   # cannot delete them under it (LEAN/KEEP=0 removes $T2 $F at the end of each instance)
   [ "${PRIVFEAT:-0}" = 1 ] && { T2=$O/${tag}_mask_geo_table_2d_seed0.pth; F=$O/${tag}_pix_sdsquare_fuse16.pth; }
+  # CACHE=1 (Tal, 2026-12-05): features, 2D table and lifted table built ONCE per instance under $L/cache/ and kept, shared by every
+  # OUT. The lifted table's name carries what it depends on (lift file path + size + mtime, pixmap, centres), so a changed lift builds
+  # a new one. If the table-building CODE changes, delete $L/cache by hand. Run one instance's arms in ONE worker (no lock on the cache).
+  CACHE=${CACHE:-0}; [ $CACHE = 1 ] && { C=$L/cache; mkdir -p $C; T2=$C/${tag}_mask_geo_table_2d_seed0.pth; F=$C/${tag}_pix_sdsquare_fuse16.pth; }
   # split-mask bears: the full run's amodal mask is the geodesic domain of the 2D table AND of the training (as run_lvis_worker.py /
   # run_lifted_instance.sh); without it the training stops at "segment 1 has no out-of-segment pixel" (7107, 206034; 2026-11-09)
   AMODAL=(); [ -f $d/${tag}_amodal_mask.pth ] && AMODAL=(--geodesic_domain_mask_path $d/${tag}_amodal_mask.pth)
@@ -98,7 +102,9 @@ for i in ${IDS:?}; do
     NB=(--num_neighbors_in_segment 18 --num_neighbors_out_segment 0 --switch_nin 18 --switch_nout 0 \
         --neighbor_sampling distance_bands --band_k 18 --near_only --band_quantiles ${NEAR:?GN needs NEAR} --gn_near_weight ${GNW:-1})
     MUSCOPE=global_near_aniso
-    if [ $GN = seq ]; then NB+=(--gn_global_k 18 --gn_near_k 0 --gn_switch_step 150); NITER=298; else NB+=(--gn_global_k 9 --gn_near_k 9); fi
+    case $GN in seq) NB+=(--gn_global_k 18 --gn_near_k 0 --gn_switch_step 150); NITER=298;;
+      global) NB+=(--gn_global_k 18 --gn_near_k 0);;   # global only, 18 uniform neighbours = stage 1 of seq (NEAR only builds the unused ring)
+      *) NB+=(--gn_global_k 9 --gn_near_k 9);; esac
   fi
   EV=(--arm zs=$P1/pred_f.pth)
   [ $ZSBP = 0 ] || [ -f $B/lvis${i}_zs_backproj.png ] || backproj zs $P1/pred_f.pth   # the zero-shot picture, next to the arms'
@@ -117,6 +123,7 @@ for i in ${IDS:?}; do
     fi
     RUN_OF[$real]=$ARM
     TL=$O/${tag}_mask_geo_table_${ARM}_seed0.pth
+    [ $CACHE = 1 ] && TL=$C/${tag}_lifted_$(stat -L -c '%n %s %Y' $LIFT | cat - <(echo $PM ${CENTERS:-table}) | md5sum | cut -c1-10)_seed0.pth
     if [ ! -f $P2/alpha/alpha$A0/pred_f.pth ]; then
       FLIP=(); if [ $FLIPW != 0 ]; then                                  # flip consistency: features of the left-right flipped crop
         FF=$d/${tag}_pix_sdsquare_fuse16_flip.pth
@@ -136,7 +143,7 @@ for i in ${IDS:?}; do
           --lora_w_rank $LORA_RANK --lora_w_train_alpha $LORA_TALPHA --lora_w_l2 $LORA_L2 --lora_w_layers all --lora_w_lr 1e-3 ${AMODAL[@]+"${AMODAL[@]}"} --no_step_checkpoints ${FLIP[@]+"${FLIP[@]}"} ${DROP[@]+"${DROP[@]}"} ${CT[@]+"${CT[@]}"} --out_dir $P2 > $P2.train.log 2>&1
       python analysis/export_pred_f_lora_alpha.py --obj_path $OBJ --name $NAME --phase1_checkpoint $P1/encoder_checkpoint.pth \
           --lora_checkpoint $P2/encoder_checkpoint.pth --alphas $ALPHAS --out_dir $P2/alpha > /dev/null
-      rm -f $P2/encoder_checkpoint*.pth $TL ${TL%.pth}_miss.pth
+      rm -f $P2/encoder_checkpoint*.pth; [ $CACHE = 1 ] || rm -f $TL ${TL%.pth}_miss.pth
     fi
     arms $ARM $P2
     [ -f $B/lvis${i}_${ARM}_backproj.png ] || backproj $ARM $P2/alpha/alpha$BPALPHA/pred_f.pth   # BPALPHA must be in ALPHAS
@@ -148,7 +155,7 @@ for i in ${IDS:?}; do
 import json; r = json.load(open('$O/eval_all.json'))['arms']
 print('STAGE1 RAY $i: ' + ' | '.join('%s %.1f' % (a, v['soft_snap']['all']['mean']) for a, v in r.items()))"
   if [ -f $O/meta_2d_fullrun.json ]; then cp $O/meta_2d_fullrun.json $d/${tag}_mask_geo_table_2d_seed0_meta.json; fi
-  [ $KEEP = 1 ] || rm -f $T2 $F
+  [ $KEEP = 1 ] || [ $CACHE = 1 ] || rm -f $T2 $F
   if [ $LEAN = 1 ]; then rm -f $O/*/pred_f.pth $O/*/alpha/alpha*/pred_f.pth; fi
   rmdir $O/.lock; trap - EXIT
 done
