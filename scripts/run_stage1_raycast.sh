@@ -63,7 +63,8 @@ for i in ${IDS:?}; do
   # CACHE=1 (Tal, 2026-12-05): features, 2D table and lifted table built ONCE per instance under $L/cache/ and kept, shared by every
   # OUT. The lifted table's name carries what it depends on (lift file path + size + mtime, pixmap, centres), so a changed lift builds
   # a new one. If the table-building CODE changes, delete $L/cache by hand. Run one instance's arms in ONE worker (no lock on the cache).
-  CACHE=${CACHE:-0}; [ $CACHE = 1 ] && { C=$L/cache; mkdir -p $C; T2=$C/${tag}_mask_geo_table_2d_seed0.pth; F=$C/${tag}_pix_sdsquare_fuse16.pth; }
+  # CACHEROOT=<dir> puts the cache under <dir>/<class>/lvis<i> instead (e.g. the 500G PVC; ~2.5-3.5 GB per instance, 2026-12-05)
+  CACHE=${CACHE:-0}; [ $CACHE = 1 ] && { C=${CACHEROOT:+$CACHEROOT/$CLASS/$tag}; C=${C:-$L/cache}; mkdir -p $C; T2=$C/${tag}_mask_geo_table_2d_seed0.pth; F=$C/${tag}_pix_sdsquare_fuse16.pth; }
   # split-mask bears: the full run's amodal mask is the geodesic domain of the 2D table AND of the training (as run_lvis_worker.py /
   # run_lifted_instance.sh); without it the training stops at "segment 1 has no out-of-segment pixel" (7107, 206034; 2026-11-09)
   AMODAL=(); [ -f $d/${tag}_amodal_mask.pth ] && AMODAL=(--geodesic_domain_mask_path $d/${tag}_amodal_mask.pth)
