@@ -710,7 +710,10 @@ def train(args):
         _nb = 1 if args.near_only else len(args.band_quantiles) + 1
         if args.near_only and len(args.band_quantiles) != 1:
             raise ValueError('--near_only takes ONE --band_quantiles value (the near-ring edge, e.g. 0.05)')
-        if num_neighbors != _nb * args.band_k:
+        if args.mu_scope == 'global_near_aniso':
+            if not args.near_only or num_neighbors != args.gn_global_k + args.gn_near_k:
+                raise ValueError('global_near_aniso needs --near_only and in + out neighbours = --gn_global_k + --gn_near_k')
+        elif num_neighbors != _nb * args.band_k:
             raise ValueError('--neighbor_sampling distance_bands: in + out neighbours (%d) must equal %d bands x --band_k %d'
                              % (num_neighbors, _nb, args.band_k))
         _pix = torch.from_numpy(np.argwhere(geodesic_safe_mask)).long()
@@ -988,13 +991,13 @@ def train(args):
     if args.mu_mode != 'fixed':
         if not args.geodesic:
             raise SystemExit('--mu_mode %s is only implemented for the geodesic loss' % args.mu_mode)
-        if args.mu_scope in ('segment_aniso', 'grid_aniso', 'global_aniso', 'segment_aniso_xglobal', 'global_then_segment_aniso', 'dual_global_local_aniso', 'center_band_aniso'):
+        if args.mu_scope in ('segment_aniso', 'grid_aniso', 'global_aniso', 'segment_aniso_xglobal', 'global_then_segment_aniso', 'dual_global_local_aniso', 'center_band_aniso', 'global_near_aniso'):
             if args.mu_mode != 'learned':
                 raise SystemExit('--mu_scope %s is implemented for --mu_mode learned only' % args.mu_scope)
             # global_aniso: ONE ellipse, so an out-of-segment pair has no ambiguity -- allowed (Tal, 2026-09-27)
             # --xseg_feat_mode: the out-of-segment pairs never reach rkd_spatial_dist, so they need no ellipse
             if (args.num_neighbors_out_segment > 0 and args.xseg_feat_mode == 'off'
-                    and args.mu_scope not in ('global_aniso', 'segment_aniso_xglobal', 'global_then_segment_aniso', 'dual_global_local_aniso', 'center_band_aniso')):
+                    and args.mu_scope not in ('global_aniso', 'segment_aniso_xglobal', 'global_then_segment_aniso', 'dual_global_local_aniso', 'center_band_aniso', 'global_near_aniso')):
                 raise SystemExit('--mu_scope segment_aniso: out-of-segment pairs have no single segment '
                                  'ellipse (the isotropic path uses a geometric mean) -- not defined yet; '
                                  'use --num_neighbors_out_segment 0')
@@ -1037,6 +1040,12 @@ def train(args):
                 raise SystemExit('--mu_scope center_band_aniso needs --neighbor_sampling distance_bands')
             mu_n_groups = len(coords) * band_idx.n_bands
             mu_groups = None
+        elif args.mu_scope == 'global_near_aniso':
+            # row 0 = the GLOBAL term's ellipse, rows 1..n = each centre's near-ring ellipse
+            if band_idx is None:
+                raise SystemExit('--mu_scope global_near_aniso needs --neighbor_sampling distance_bands --near_only')
+            mu_n_groups = 1 + len(coords)
+            mu_groups = None
         elif args.mu_scope == 'global_aniso':
             # ONE ellipse for the whole object (Tal, 2026-09-21); neighbour sampling is untouched
             # (still in-segment) -- only mu stops being per segment
@@ -1050,7 +1059,7 @@ def train(args):
         else:
             mu_n_groups = 1
             mu_groups = None
-        if args.mu_mode == 'learned' and args.mu_scope in ('segment_aniso', 'grid_aniso', 'global_aniso', 'segment_aniso_xglobal', 'global_then_segment_aniso', 'dual_global_local_aniso', 'center_band_aniso'):
+        if args.mu_mode == 'learned' and args.mu_scope in ('segment_aniso', 'grid_aniso', 'global_aniso', 'segment_aniso_xglobal', 'global_then_segment_aniso', 'dual_global_local_aniso', 'center_band_aniso', 'global_near_aniso'):
             # [G, 3] = (a, b, c); a = b = log s0, c = 0 -> a circle of radius s0 (s0 = 1, or --mu_init_path)
             init = torch.ones(mu_n_groups)
             if args.mu_init_path is not None:
@@ -1227,6 +1236,25 @@ def train(args):
                        else (args.num_neighbors_in_segment, args.num_neighbors_out_segment))
         if args.fixed_neighbors:
             neighbor_coords = fixed_neighbor_coords
+        elif args.mu_scope == 'global_near_aniso':
+            # [global x gk | near x nk]; sequential: all global before --gn_switch_step, all near from it
+            _K = args.gn_global_k + args.gn_near_k
+            if args.gn_switch_step is None:
+                gn_gk = args.gn_global_k
+            else:
+                gn_gk = _K if step < args.gn_switch_step else 0
+                if step == args.gn_switch_step:
+                    with torch.no_grad():
+                        mu_aniso[1:] = mu_aniso[0]        # every near ellipse starts at the global one
+                    print('  step %d: SWITCH global -> near ring (%d neighbours), near ellipses init = global %s'
+                          % (step, _K, [round(x, 3) for x in mu_aniso[0].tolist()]))
+            gn_nk = _K - gn_gk
+            _parts = []
+            if gn_gk:
+                _parts.append(band_idx.pix[torch.randint(len(band_idx.pix), (num_centers, gn_gk))])
+            if gn_nk:
+                _parts.append(sample_distance_band_neighbors(band_idx, gn_nk))
+            neighbor_coords = torch.cat(_parts, dim=1)
         elif band_idx is not None:
             neighbor_coords = sample_distance_band_neighbors(band_idx, args.band_k)
         else:
@@ -1284,7 +1312,25 @@ def train(args):
                 print('  XSEG check, step 1: same segment as the centre -- in-segment slice %.4f (must be 1), '
                       'cross-segment slice %.4f (must be 0)'
                       % (_same[:, :_nin].float().mean().item(), _same[:, _nin:].float().mean().item()))
-            _rl = rkd_spatial_dist_loss(
+            if args.mu_scope == 'global_near_aniso':
+                # two Huber means, one per term, so each keeps its own weight whatever the pair counts
+                _ls, _sc, gn_terms = [], [], {}
+                for _name, _sl in (('global', slice(0, gn_gk)), ('near', slice(gn_gk, None))):
+                    _nc = sp_coords[:, _sl]
+                    if _nc.shape[1] == 0:
+                        continue
+                    _s = (aniso_scale_from_params(mu_aniso[:1].expand(num_centers, 3), coords, _nc) if _name == 'global' else
+                          center_band_aniso_mu_scale(mu_aniso[1:], coords, _nc, 1, _nc.shape[1]))
+                    _l, _m2, _m3, _ = rkd_spatial_dist_loss(
+                        center_topk_idx, center_weights, sp_topk_idx[:, _sl], sp_weights[:, _sl],
+                        _nc, geo_table_3d, geo_table_2d_center_rows, pixel_to_node,
+                        mu_3D_reference=mu_3D_reference, mu_2D_reference=mu_2D_reference, mu_3d_scale=_s,
+                        mu_fit_space=args.mu_fit_space, return_mu_scale=True, huber_delta=args.huber_delta)
+                    gn_terms[_name] = _l.item()
+                    _ls.append(_l * (args.gn_near_weight if _name == 'near' else 1.0)); _sc.append(_s)
+                _rl = (sum(_ls), _m2, _m3, torch.cat(_sc, dim=1))
+            else:
+              _rl = rkd_spatial_dist_loss(
                 center_topk_idx, center_weights, sp_topk_idx, sp_weights,
                 sp_coords, geo_table_3d, geo_table_2d_center_rows, pixel_to_node,
                 mu_3D_reference=mu_3D_reference, mu_2D_reference=mu_2D_reference,
@@ -1690,6 +1736,9 @@ def train(args):
                                % (ratio.max().item(), ratio.median().item()))
                     if args.mu_smooth_weight > 0.0:
                         mu_str += '  mu_smooth=%.5f (raw)' % smooth_loss.item()
+                    if args.mu_scope == 'global_near_aniso':
+                        mu_str += '  L_global=%s L_near=%s (raw)' % tuple(
+                            '%.3e' % gn_terms[k] if k in gn_terms else '-' for k in ('global', 'near'))
             sang_str = ('' if args.rkd_spatial_angle3_weight == 0.0 else
                         '  spatial_angle3=%.5f (raw) cos_gap=%.4f valid=%.3f' % (sang_raw, sang_gap, sang_valid))
             if xseg_on:
@@ -1741,7 +1790,12 @@ def train(args):
                     'grid': args.mu_grid if args.mu_scope == 'grid_aniso' else None,
                     'grid_bbox': mu_grid_bbox if args.mu_scope == 'grid_aniso' else None},
                    os.path.join(args.out_dir, 'mu_aniso.pth'))
-        if args.mu_scope == 'center_band_aniso':
+        if args.mu_scope == 'global_near_aniso':
+            _r = major[1:] / minor[1:]
+            print('  global ellipse %.3f / %.3f / %5.1f deg; near ellipses over %d centres: major median %.3f, ratio median %.3f max %.3f'
+                  % (major[0].item(), minor[0].item(), ang[0].item(), len(coords), major[1:].median().item(),
+                     _r.median().item(), _r.max().item()))
+        elif args.mu_scope == 'center_band_aniso':
             _B = mu_n_groups // len(coords)
             for b in range(_B):
                 _mj, _mn = major.view(-1, _B)[:, b], minor.view(-1, _B)[:, b]
@@ -1944,6 +1998,16 @@ if __name__ == '__main__':
                              "every centre; segments are not used. Needs --geodesic, the neighbour count must equal "
                              "--num_neighbors_in_segment + --num_neighbors_out_segment (e.g. 18 + 0 for 3 x 6).")
     parser.add_argument('--band_k', type=int, default=6)
+    # --mu_scope global_near_aniso (Tal, 2026-12-05): a GLOBAL term (neighbours drawn uniformly from the whole mask, ONE shared
+    # ellipse) + a LOCAL term (neighbours from each centre's near ring, the single --band_quantiles edge, ONE ellipse PER CENTRE).
+    # Not per segment. Joint (both every step, loss = L_global + --gn_near_weight * L_near) or, with --gn_switch_step,
+    # sequential: global only before that step, near only from it (near ellipses start at the global one).
+    parser.add_argument('--gn_global_k', type=int, default=9, help='global_near_aniso joint: global neighbours per centre')
+    parser.add_argument('--gn_near_k', type=int, default=9, help='global_near_aniso joint: near-ring neighbours per centre')
+    parser.add_argument('--gn_near_weight', type=float, default=1.0)
+    parser.add_argument('--gn_switch_step', type=int, default=None,
+                        help='global_near_aniso: sequential schedule; all gn_global_k + gn_near_k neighbours are global before '
+                             'this step and near from it')
     parser.add_argument('--near_only', action='store_true',
                         help='distance_bands: draw ALL --band_k neighbours from the nearest band only, its edge = the single '
                              '--band_quantiles value (e.g. 0.05 = the nearest 5%% of all centre->pixel distances) (Tal, 2026-12-03)')
@@ -2081,7 +2145,7 @@ if __name__ == '__main__':
                              "every step (s* = sum(b^2)/sum(a*b) over the sampled pairs, detached; "
                              "no parameter and no lr to tune). 'learned': an nn.Parameter trained "
                              'by Adam at --mu_lr, init 1.0. Geodesic loss only.')
-    parser.add_argument('--mu_scope', type=str, default='global', choices=['global', 'segment', 'segment_aniso', 'grid_aniso', 'global_aniso', 'segment_aniso_xglobal', 'global_then_segment_aniso', 'dual_global_local_aniso', 'dual_global_segment_aniso', 'center_band_aniso'],
+    parser.add_argument('--mu_scope', type=str, default='global', choices=['global', 'segment', 'segment_aniso', 'grid_aniso', 'global_aniso', 'segment_aniso_xglobal', 'global_then_segment_aniso', 'dual_global_local_aniso', 'dual_global_segment_aniso', 'center_band_aniso', 'global_near_aniso'],
                         help='--mu_mode optimal/learned: one scale for the whole object, or one '
                              'PER FINE SEGMENT. A pair belongs to its CENTRE pixel\'s segment. '
                              'Per-segment is the anisotropy test: a single scalar can only fix a '
