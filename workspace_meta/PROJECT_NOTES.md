@@ -69,6 +69,24 @@ Result: **405 KB -> 132 KB (-67%)**. What changed, and the rule used:
 Advisor: Itai Lang. Baseline: BSB (`threedle/bsb`), which we are extending.
 Goal (long-term): dense correspondence between an image and a 3D object.
 
+## 2026-12-05 (MAC driving Run:ai) — GLOBAL + NEAR (Obsidian `Experiments/2026-12-05 Global + near`)
+- New `--mu_scope global_near_aniso` (633cabd, 9c8ad1e): global term = uniform neighbours over the mask, ONE ellipse; near term = the
+  near ring, ONE ellipse PER CENTRE (not per segment). `GN=joint` (9+9 every step, loss = L_global + GNW * L_near), `GN=seq` (149 global
+  with 18 nb, then 149 near; GNSW/GNITER change it, 0d8bac2), `GN=global` (18 uniform only). Centres fps on the lift.
+- BUG FIXED (9c8ad1e): in seq the LoRA L2 pulled back to phase 1 and erased the global stage (dw_l2 0.25 -> 0.001); it now anchors at
+  the end of the global stage.
+- Horse 164135 leg (seg 3, x- = correct): global only 100% x- (13-15% mixed); seq 1/2/5/10% all 100% x-, mixed 8/6/0/0%. Joint: near x1
+  adds nothing (L_near 5-13x smaller); x2-x3 more mixed (38-47%); x5+ flips to x+ (L_global doubles = the terms fight). Joint 10% x10
+  scored 7.2 (< SHIC 7.4) with the leg on the WRONG side -> Tal: leg pixels first, backproj by eye second, score last (memory leg-pixels-first).
+- 20 typical: SHIC 15.8 | zs 26.7 | SynergyAmodal 17.0 | global 17.5 | seq 1/2/5/10% 17.8 / 18.0 / **16.5** / 17.6. Figures:
+  `near/gn20/gn20_bp_<class>.png`, `near/gn/leg164_seg3_g18c_wide.png`; viewer groups "global + near".
+- `CACHE=1` (bac3512): features + 2D + lifted tables kept per instance under `$L/cache/` (lifted table name = md5 of lift path/size/mtime
+  + pixmap + centres); run one instance's arms in one worker. Arm time ~6 -> ~2 min.
+- Run:ai: quota = 4 non-preemptible GPUs. New `tberger3-disc-gpu4x` (4x A5000); w1/w2/gpu1x suspended. Use CUDA_VISIBLE_DEVICES per worker,
+  2 workers per GPU (training peaks 2.3 GB).
+- RUNNING at write time: seq 5% with 100 global + 100 near (OUT stage1_gnsA05s100) on the 20 + horse 164135 (Tal: is seq's gain just
+  more steps?). NEXT: Tal picks the recipe for the run on all instances.
+
 ## 2026-12-04 (MAC) — SHIC PAPER TABLE 1 vs OUR SHIC COLUMN (Tal asked; read from arXiv 2407.18907 HTML)
 - Paper Table 1 (DensePose-LVIS, geodesic error, Average = mean of 7 CLASSES): SHIC horse 23.3, bear 33.0, elephant 23.9, avg 24.9;
   CSE 24.1/35.7/26.1 avg 26.6; zero-shot SD-DINO 37.2/48.2/36.0 avg 36.2.
