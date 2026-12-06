@@ -6,7 +6,9 @@ from omegaconf import OmegaConf
 sys.path.insert(0, os.getcwd())
 from utils import move_to, crop_and_resize, put_back
 ap = argparse.ArgumentParser(); ap.add_argument('--jobs', required=True); ap.add_argument('--seed', type=int, default=0)
-ap.add_argument('--caption', default='a {c}', help='{c} = the class'); ap.add_argument('--cfg_text', type=float, default=1.0)
+ap.add_argument('--caption', default='', help='{c} = the class. Default EMPTY (Tal, 2026-12-06: the method must not depend on text)')
+ap.add_argument('--cfg_text', type=float, default=0.0, help='0 = text off: noise = image-conditioned prediction with the empty prompt '
+                '(trainer_deocclusion_pseudo.inference_ddim). The 12-01..12-06 full run used the old defaults caption "a {c}", cfg_text 1')
 ap.add_argument('--cfg_image', type=float, default=1.0); ap.add_argument('--erode', type=int, default=1, help="app.py's erode_kernel_size: the visible mask is eroded by this kernel (1 = none)")
 ap.add_argument('--strength', type=float, default=1.0); ap.add_argument('--suffix', default='syn', help='samples -> <tag>_amodal_samples_<suffix>.npz')
 ap.add_argument('--input_suffix', default='_1024', help="reads <tag>_amodal_input<input_suffix>.npz (prep_amodal_input.py --suffix; e.g. a wider --margin)")
