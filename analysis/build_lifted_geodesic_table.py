@@ -119,8 +119,9 @@ def fps_centres(G, pix_v, nodes, rows, cols, safe, has, n, fine_seg_path=None, s
         ok &= fs[rows, cols] > 0
     cand = np.nonzero(ok)[0]                                                    # indices into rows/cols
     cv, first = np.unique(pix_v[nodes[cand]], return_index=True); cand = cand[first]   # one pixel per vertex
-    if len(cand) < n:
-        raise SystemExit(f'--centers fps: only {len(cand)} candidate vertices for {n} centres')
+    if len(cand) < n:   # a lift with few vertices on the mask (horse 134575, 2026-12-06): every candidate is a centre, so the instance still counts
+        print(f'--centers fps: only {len(cand)} candidate vertices for {n} centres -> using all {len(cand)}')
+        n = len(cand)
     rng = np.random.RandomState(seed)
     d0 = scipy.sparse.csgraph.dijkstra(G, directed=False, indices=int(cv[rng.randint(len(cv))]))
     pick = int(np.argmax(d0[cv])); mind = np.full(len(cv), np.inf); chosen, T = [], []
