@@ -77,6 +77,10 @@ Goal (long-term): dense correspondence between an image and a 3D object.
 - 3 workers per GPU = too many: 116 CUBLAS init failures (rerun full2) + 29 backproj OOMs (full3). Use 2 per GPU.
 - Figures: data/.../newmethods/near/full/full_bp_<class>_{better,worse}.png (make_full_bp.py, sel.tsv), viewer group "full run: seq 5%".
 - Workloads gpu4x / tr4a / tr4b suspended after the run. Cache /data500/cache deleted per instance.
+- Update 12-06 pm: +15 fail15 instances (wide-context lift amsynctx; SynergyAmodal arm = stage1_synctx15) and the 2 elephants that never had a
+  lift (pix2gestalt alpha 100%; the SynergyAmodal list ids_all.tsv was built from instances with an old lift): 42244 SynergyAmodal lift
+  (alpha 97%), 207043 forced lift amsynforce (alpha 100%, Tal: keep it so all data counts). 1128/1129 (horse 134575: broken lift, fps arm
+  cannot pick 2048 centres): SHIC 25.78 | zs 29.20 | SynergyAmodal 26.06 | gnsA05 25.17 | gnsT05 24.98 (point-weighted).
 - NEXT: decide the default recipe (gnsT05 looks best); SynergyAmodal vs global-only leg mixing (1% vs 13%) still open.
 
 ## 2026-12-05 (MAC driving Run:ai) — GLOBAL + NEAR (Obsidian `Experiments/2026-12-05 Global + near`)
