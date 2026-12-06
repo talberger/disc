@@ -69,6 +69,16 @@ Result: **405 KB -> 132 KB (-67%)**. What changed, and the rule used:
 Advisor: Itai Lang. Baseline: BSB (`threedle/bsb`), which we are extending.
 Goal (long-term): dense correspondence between an image and a 3D object.
 
+## 2026-12-06 (MAC driving Run:ai) — FULL RUN seq 5% (Obsidian `Experiments/2026-12-05 Global + near`, section "ריצה מלאה")
+- Recipe: GN=seq NEAR=0.05 (150 global, 18 uniform nb, then 150 near) XALPHA=1 BPALPHA=1 LORA_L2=3e-4, all 1112 instances, two arms:
+  stage1_gnsA05 (CENTERS=fps, Syn3D) and stage1_gnsT05 (2D-table centres, SynergyAmodal). Pod queue scripts /workspace/newm/full{,2,3}.sh, agg.py -> full_agg.json.
+- Point-weighted soft-snap (1111 instances with every arm + SHIC): SHIC 25.63 | zs 28.98 | SynergyAmodal (stage1_synfull) 25.78 | gnsA05 24.85 | gnsT05 24.67.
+  bear 33.12/39.10/34.29/33.68/33.16, horse 22.99/27.07/24.11/23.03/23.13, elephant 26.04/28.11/25.12/24.22/23.88. Beats SHIC per instance: gnsT05 537, synfull 503.
+- 3 workers per GPU = too many: 116 CUBLAS init failures (rerun full2) + 29 backproj OOMs (full3). Use 2 per GPU.
+- Figures: data/.../newmethods/near/full/full_bp_<class>_{better,worse}.png (make_full_bp.py, sel.tsv), viewer group "full run: seq 5%".
+- Workloads gpu4x / tr4a / tr4b suspended after the run. Cache /data500/cache deleted per instance.
+- NEXT: decide the default recipe (gnsT05 looks best); SynergyAmodal vs global-only leg mixing (1% vs 13%) still open.
+
 ## 2026-12-05 (MAC driving Run:ai) — GLOBAL + NEAR (Obsidian `Experiments/2026-12-05 Global + near`)
 - New `--mu_scope global_near_aniso` (633cabd, 9c8ad1e): global term = uniform neighbours over the mask, ONE ellipse; near term = the
   near ring, ONE ellipse PER CENTRE (not per segment). `GN=joint` (9+9 every step, loss = L_global + GNW * L_near), `GN=seq` (149 global
