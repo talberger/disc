@@ -81,6 +81,10 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   lift (pix2gestalt alpha 100%; the SynergyAmodal list ids_all.tsv was built from instances with an old lift): 42244 SynergyAmodal lift
   (alpha 97%), 207043 forced lift amsynforce (alpha 100%, Tal: keep it so all data counts). 1128/1129 (horse 134575: broken lift, fps arm
   cannot pick 2048 centres): SHIC 25.78 | zs 29.20 | SynergyAmodal 26.06 | gnsA05 25.17 | gnsT05 24.98 (point-weighted).
+- FINAL, all 1129, INSTANCE-weighted (= how SHIC 26.0 was reported): SHIC 25.95 | zs 29.17 | SynergyAmodal 26.21 | gnsA05 25.27 | gnsT05 25.17.
+  bear 32.95/39.22/34.21/33.64/33.08, horse 23.36/26.94/24.31/23.10/23.40, elephant 26.44/28.61/25.87/25.07/24.73. (Old "26.0" = 1127, without
+  the 2 easy lift-less elephants.) Horse 134575: SynergyAmodal returned only the 3 visible pieces (pix2gestalt completed the body, ours 49.8 then)
+  -> shattered lift: SynergyAmodal 130.8, gnsT05 130.9, gnsA05 49.1 (fe66ccc: fps uses all 1108 candidates). SHIC 122.9. Tal: revisit later.
 - NEXT: decide the default recipe (gnsT05 looks best); SynergyAmodal vs global-only leg mixing (1% vs 13%) still open.
 
 ## 2026-12-05 (MAC driving Run:ai) — GLOBAL + NEAR (Obsidian `Experiments/2026-12-05 Global + near`)
