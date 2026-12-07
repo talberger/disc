@@ -1243,7 +1243,7 @@ def train(args):
             if args.gn_switch_step is None:
                 gn_gk = args.gn_global_k
             else:
-                gn_gk = _K if step < args.gn_switch_step else 0
+                gn_gk = _K if step < args.gn_switch_step else args.gn_seq_global_k   # --gn_seq_global_k: global neighbours kept in the near stage
                 if step == args.gn_switch_step:
                     with torch.no_grad():
                         mu_aniso[1:] = mu_aniso[0]        # every near ellipse starts at the global one
@@ -1689,7 +1689,8 @@ def train(args):
             dw_l2 = sum((args.lora_w_train_alpha * m.delta_weight()
                          - (gn_anchor[id(m)] if gn_anchor is not None else 0)).pow(2).sum()
                         for m in encoder.modules() if hasattr(m, 'lora_A'))
-            loss = loss + args.lora_w_l2 * dw_l2
+            _l2w = args.lora_w_l2 if (gn_anchor is None or args.gn_near_l2 is None) else args.gn_near_l2   # --gn_near_l2: L2 weight of the near stage
+            loss = loss + _l2w * dw_l2
 
         loss.backward()
 
@@ -2014,6 +2015,13 @@ if __name__ == '__main__':
     parser.add_argument('--gn_switch_step', type=int, default=None,
                         help='global_near_aniso: sequential schedule; all gn_global_k + gn_near_k neighbours are global before '
                              'this step and near from it')
+    # 2026-12-07 (Tal, horse 107510: the near stage moved the tail + a leg to another part of the template, unchecked by near pairs)
+    parser.add_argument('--gn_seq_global_k', type=int, default=0,
+                        help='global_near_aniso with --gn_switch_step: global neighbours per centre kept AFTER the switch (the rest '
+                             'near); each term keeps its own scale (one global ellipse, per-centre near ellipses). 0 = all near (old)')
+    parser.add_argument('--gn_near_l2', type=float, default=None,
+                        help='global_near_aniso with --gn_switch_step: --lora_w_l2 weight after the switch (the pull toward the end '
+                             'of the global stage); default = --lora_w_l2')
     parser.add_argument('--near_only', action='store_true',
                         help='distance_bands: draw ALL --band_k neighbours from the nearest band only, its edge = the single '
                              '--band_quantiles value (e.g. 0.05 = the nearest 5%% of all centre->pixel distances) (Tal, 2026-12-03)')
