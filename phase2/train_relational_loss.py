@@ -71,7 +71,8 @@ from modules.feature_rkd_loss import (rkd_feat_angle3_loss, rkd_feat_dist_loss,
                                       xseg_feat_loss, XSEG_FEAT_MODES)
 from modules.relational_loss import (build_segment_index, relational_loss, rkd_spatial_dist_loss,
                                      sample_in_segment_neighbors, sample_out_segment_neighbors,
-                                     rkd_spatial_angle3_loss, DistanceBandIndex, sample_distance_band_neighbors)
+                                     rkd_spatial_angle3_loss, DistanceBandIndex, sample_distance_band_neighbors,
+                                     ShrinkRingIndex)
 from modules.utils import device, load_state_dict, loadmesh
 from phase2.train_mapping_loss import (assert_resume_is_sane, get_fourier_basis, hash_input,
                                        load_phase1_encoder, set_fourier_basis)
@@ -703,6 +704,7 @@ def train(args):
 
     num_neighbors = args.num_neighbors_in_segment + args.num_neighbors_out_segment
     band_idx = None
+    shrink_idx = None
     if args.neighbor_sampling == 'distance_bands':
         if not args.geodesic or args.resample_centers or args.fixed_neighbors or args.mu_scope == 'dual_global_local_aniso':
             raise ValueError('--neighbor_sampling distance_bands needs --geodesic, and is not implemented with '
@@ -719,6 +721,15 @@ def train(args):
         _pix = torch.from_numpy(np.argwhere(geodesic_safe_mask)).long()
         band_idx = DistanceBandIndex(geo_table_2d, coords, _pix, torch.as_tensor(pixel_to_node), quantiles=args.band_quantiles,
                                      seed=args.train_seed)
+        shrink_idx = None
+        if args.gn_shrink_to is not None:   # Tal 2026-12-07: the near stage's ring shrinks from --gn_shrink_from to --gn_shrink_to
+            if args.mu_scope != 'global_near_aniso' or args.gn_switch_step is None:
+                raise ValueError('--gn_shrink_to needs --mu_scope global_near_aniso with --gn_switch_step')
+            shrink_idx = ShrinkRingIndex(geo_table_2d, coords, _pix, torch.as_tensor(pixel_to_node), args.gn_shrink_from,
+                                         args.gn_shrink_to, args.num_iters - args.gn_switch_step, seed=args.train_seed)
+            print('  SHRINKING RING: %d near steps, quantile %.3f -> %.3f, edge %.3f -> %.3f; pixels per centre median %d -> %d'
+                  % (shrink_idx.n_steps, args.gn_shrink_from, args.gn_shrink_to, shrink_idx.thresholds[0], shrink_idx.thresholds[-1],
+                     int(shrink_idx.count[0].median()), int(shrink_idx.count[-1].median())))
         if args.near_only:   # Tal 2026-12-03: all neighbours from the near ring only (one ellipse per centre with center_band_aniso)
             band_idx.src_band = band_idx.src_band[:, :1].contiguous()
             band_idx.n_bands = 1
@@ -1258,7 +1269,8 @@ def train(args):
             if gn_gk:
                 _parts.append(band_idx.pix[torch.randint(len(band_idx.pix), (num_centers, gn_gk))])
             if gn_nk:
-                _parts.append(sample_distance_band_neighbors(band_idx, gn_nk))
+                _parts.append(shrink_idx.sample(step - args.gn_switch_step, gn_nk) if shrink_idx is not None
+                              else sample_distance_band_neighbors(band_idx, gn_nk))
             neighbor_coords = torch.cat(_parts, dim=1)
         elif band_idx is not None:
             neighbor_coords = sample_distance_band_neighbors(band_idx, args.band_k)
@@ -2019,6 +2031,10 @@ if __name__ == '__main__':
     parser.add_argument('--gn_seq_global_k', type=int, default=0,
                         help='global_near_aniso with --gn_switch_step: global neighbours per centre kept AFTER the switch (the rest '
                              'near); each term keeps its own scale (one global ellipse, per-centre near ellipses). 0 = all near (old)')
+    parser.add_argument('--gn_shrink_to', type=float, default=None,
+                        help='global_near_aniso with --gn_switch_step: near-stage neighbours from a ring that shrinks linearly, one '
+                             'step at a time, from quantile --gn_shrink_from to this one (e.g. 1.0 -> 0.01) (Tal, 2026-12-07)')
+    parser.add_argument('--gn_shrink_from', type=float, default=1.0)
     parser.add_argument('--gn_near_l2', type=float, default=None,
                         help='global_near_aniso with --gn_switch_step: --lora_w_l2 weight after the switch (the pull toward the end '
                              'of the global stage); default = --lora_w_l2')

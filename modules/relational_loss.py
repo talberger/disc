@@ -843,3 +843,43 @@ def sample_distance_band_neighbors(index, k_per_band):
     r = torch.minimum(r, off + cnt - 1)
     idx = index.order.gather(1, r.view(n, -1)).long()                           # [n, B*k] into pix
     return index.pix[idx]
+
+
+class ShrinkRingIndex:
+    """Near ring that shrinks step by step (Tal, 2026-12-07, horse 107510: the sudden switch global -> 5% ring let a whole region slide).
+    At near-stage step s (0 .. n_steps-1) a centre's neighbours are drawn uniformly from its pixels closer than thresholds[s], the
+    q_s quantile of all centre -> pixel distances (same table and subsample rule as DistanceBandIndex), q_s going linearly from q_from
+    (e.g. 1.0 = the whole mask) to q_to (e.g. 0.01). A centre with no pixel under the edge draws its nearest one."""
+
+    def __init__(self, center_rows, coords, pix, pixel_to_node, q_from, q_to, n_steps, seed=0):
+        pix_nodes = pixel_to_node[pix[:, 0], pix[:, 1]].long()
+        D = center_rows[:, pix_nodes].float()                                   # [n, N]
+        own = pixel_to_node[coords[:, 0], coords[:, 1]].long()
+        is_self = pix_nodes.unsqueeze(0) == own.unsqueeze(1)
+        g = torch.Generator().manual_seed(seed)
+        flat = D[~is_self]
+        sub = flat[torch.randint(len(flat), (min(len(flat), 4_000_000),), generator=g)].double()
+        qs = torch.linspace(q_from, q_to, max(n_steps, 1), dtype=torch.float64)
+        self.thresholds = torch.quantile(sub, qs).float()
+        self.thresholds[qs >= 1.0] = float('inf')                               # 100 % = every pixel
+        del flat, sub
+        D[is_self] = float('inf')
+        Dn = D.numpy(); del D
+        order = np.argsort(Dn, axis=1)
+        Ds = np.take_along_axis(Dn, order, axis=1); del Dn
+        thr = self.thresholds.numpy()
+        cnt = np.stack([np.searchsorted(Ds[i], thr, side='left') for i in range(len(Ds))], 1)   # [n_steps, n]
+        nself = np.isinf(Ds).sum(1)
+        cnt = np.minimum(cnt, Ds.shape[1] - nself[None, :])
+        self.count = torch.from_numpy(np.maximum(cnt, 1)).long()
+        self.order = torch.from_numpy(order.astype(np.int32)); del Ds
+        self.pix = pix
+        self.qs = qs
+        self.n_steps = len(qs)
+
+    def sample(self, s, k):
+        s = min(max(int(s), 0), self.n_steps - 1)
+        cnt = self.count[s]                                                     # [n]
+        r = (torch.rand(len(cnt), k) * cnt[:, None]).long()
+        r = torch.minimum(r, cnt[:, None] - 1)
+        return self.pix[self.order.gather(1, r).long()]
