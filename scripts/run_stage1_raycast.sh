@@ -104,8 +104,8 @@ for i in ${IDS:?}; do
         --neighbor_sampling distance_bands --band_k 18 --near_only --band_quantiles ${NEAR:?GN needs NEAR} --gn_near_weight ${GNW:-1})
     MUSCOPE=global_near_aniso
     # GNSW = first near step (default 150), GNITER = total steps (default 298): e.g. GNSW=101 GNITER=200 = 100 global + 100 near
-    # GNSHRINK=<q> (2026-12-07): the near ring shrinks from 100% to quantile q over the near steps. GNSEQG=<k> (2026-12-07): k global neighbours kept in the near stage of seq; GNNEARL2=<w>: the L2 weight of the near stage
-    case $GN in seq) NB+=(--gn_global_k 18 --gn_near_k 0 --gn_switch_step ${GNSW:-150} ${GNSEQG:+--gn_seq_global_k $GNSEQG} ${GNNEARL2:+--gn_near_l2 $GNNEARL2} ${GNSHRINK:+--gn_shrink_to $GNSHRINK}); NITER=${GNITER:-298};;
+    # GNSHRINK=<q> (2026-12-07): the near ring shrinks from 100% to quantile q over the near steps. GNSEQG=<k> (2026-12-07): k global neighbours kept in the near stage of seq; GNNEARL2=<w>: the L2 weight of the near stage. GNMUFIX=1 (2026-12-08): near ellipses frozen at the global one
+    case $GN in seq) NB+=(--gn_global_k 18 --gn_near_k 0 --gn_switch_step ${GNSW:-150} ${GNSEQG:+--gn_seq_global_k $GNSEQG} ${GNNEARL2:+--gn_near_l2 $GNNEARL2} ${GNSHRINK:+--gn_shrink_to $GNSHRINK} ${GNMUFIX:+--gn_near_mu_frozen}); NITER=${GNITER:-298};;
       global) NB+=(--gn_global_k 18 --gn_near_k 0);;   # global only, 18 uniform neighbours = stage 1 of seq (NEAR only builds the unused ring)
       *) NB+=(--gn_global_k 9 --gn_near_k 9);; esac
   fi

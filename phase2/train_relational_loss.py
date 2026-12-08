@@ -1262,6 +1262,11 @@ def train(args):
                         # erased the global stage: dw_l2 0.25 -> 0.001 in 149 near steps, 2026-12-05)
                         gn_anchor = {id(m): (args.lora_w_train_alpha * m.delta_weight()).detach().clone()
                                      for m in encoder.modules() if hasattr(m, 'lora_A')}
+                    if args.gn_near_mu_frozen:   # --gn_near_mu_frozen: every ellipse stays the global one, no per-centre scale
+                        for _pg in optimizer.param_groups:
+                            if any(_p is mu_aniso for _p in _pg['params']):
+                                _pg['lr'] = 0.0
+                        print('  near ellipses FROZEN at the global one (lr 0)')
                     print('  step %d: SWITCH global -> near ring (%d neighbours), near ellipses init = global %s'
                           % (step, _K, [round(x, 3) for x in mu_aniso[0].tolist()]))
             gn_nk = _K - gn_gk
@@ -2035,6 +2040,9 @@ if __name__ == '__main__':
                         help='global_near_aniso with --gn_switch_step: near-stage neighbours from a ring that shrinks linearly, one '
                              'step at a time, from quantile --gn_shrink_from to this one (e.g. 1.0 -> 0.01) (Tal, 2026-12-07)')
     parser.add_argument('--gn_shrink_from', type=float, default=1.0)
+    parser.add_argument('--gn_near_mu_frozen', action='store_true',
+                        help='global_near_aniso with --gn_switch_step: after the switch every near ellipse stays the global one (lr 0), '
+                             'so a group close on the lift must stay close on the template, not just keep its shape (Tal, 2026-12-08)')
     parser.add_argument('--gn_near_l2', type=float, default=None,
                         help='global_near_aniso with --gn_switch_step: --lora_w_l2 weight after the switch (the pull toward the end '
                              'of the global stage); default = --lora_w_l2')
