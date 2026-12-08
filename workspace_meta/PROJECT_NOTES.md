@@ -78,7 +78,7 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   its own ring (99% far); smaller circles do not compress (training cannot reach it; no L2 + 448 steps helps a little). Paused by Tal.
 - 84341 (main 9/6/2 -> seq 112/32/9): fence bar cuts the visible mask across the neck; amodal barely fills it; the lift is one piece. In progress.
   Files: data/.../newmethods/full/inv84341 (pod /workspace/newm/inv/84341, st.sh = per-instance prep).
-- Tal idea (Itai mentioned): smooth / close the lift after Pixal3D (Poisson?) — not tried.
+- Tal idea (Itai mentioned): smooth / close the lift after Pixal3D. Poisson TRIED 12-08 (poisson_lift.py, 107510 depth 8, 84341 depth 9): IoU vs amodal 0.951→0.946 / 0.948→0.923, but it did NOT close holes → Tal: not using it. Laplacian (11-25) still open.
 
 ## 2026-12-06 (MAC driving Run:ai) — FULL RUN seq 5% (Obsidian `Experiments/2026-12-05 Global + near`, section "ריצה מלאה")
 - Recipe: GN=seq NEAR=0.05 (150 global, 18 uniform nb, then 150 near) XALPHA=1 BPALPHA=1 LORA_L2=3e-4, all 1112 instances, two arms:
