@@ -1174,6 +1174,7 @@ def train(args):
     torch.manual_seed(args.train_seed + 1)
 
     gn_anchor = None
+    gn_mu_anchor = None
     for step in range(1, args.num_iters + 1):
         optimizer.zero_grad()
 
@@ -1262,11 +1263,20 @@ def train(args):
                         # erased the global stage: dw_l2 0.25 -> 0.001 in 149 near steps, 2026-12-05)
                         gn_anchor = {id(m): (args.lora_w_train_alpha * m.delta_weight()).detach().clone()
                                      for m in encoder.modules() if hasattr(m, 'lora_A')}
-                    if args.gn_near_mu_frozen:   # --gn_near_mu_frozen: every ellipse stays the global one, no per-centre scale
+                    # --gn_near_mu (Tal, 2026-12-08, horse 107510): how the near-stage ellipses behave after the switch
+                    with torch.no_grad():
+                        if args.gn_near_mu == 'circle':          # one isotropic circle, the global ellipse's mean radius
+                            _r = 0.5 * (mu_aniso[0, 0] + mu_aniso[0, 1]); mu_aniso[:, 0] = _r; mu_aniso[:, 1] = _r; mu_aniso[:, 2] = 0.0
+                        if args.gn_near_mu_mult != 1.0:          # s / mult: template distances forced mult x smaller
+                            _lm = float(np.log(args.gn_near_mu_mult))
+                            mu_aniso[:, 0] -= _lm; mu_aniso[:, 1] -= _lm; mu_aniso[:, 2] /= args.gn_near_mu_mult
+                        gn_mu_anchor = mu_aniso[0].detach().clone()
+                    if args.gn_near_mu in ('frozen', 'circle'):
                         for _pg in optimizer.param_groups:
                             if any(_p is mu_aniso for _p in _pg['params']):
                                 _pg['lr'] = 0.0
-                        print('  near ellipses FROZEN at the global one (lr 0)')
+                    print('  near ellipses: %s, mult %g, pull %g -> %s' % (args.gn_near_mu, args.gn_near_mu_mult, args.gn_near_mu_pull,
+                                                                          [round(x, 3) for x in mu_aniso[0].tolist()]))
                     print('  step %d: SWITCH global -> near ring (%d neighbours), near ellipses init = global %s'
                           % (step, _K, [round(x, 3) for x in mu_aniso[0].tolist()]))
             gn_nk = _K - gn_gk
@@ -1342,6 +1352,7 @@ def train(args):
                     if _nc.shape[1] == 0:
                         continue
                     _s = (aniso_scale_from_params(mu_aniso[:1].expand(num_centers, 3), coords, _nc) if _name == 'global' else
+                          aniso_scale_from_params(mu_aniso[:1].expand(num_centers, 3), coords, _nc) if args.gn_near_mu == 'shared' else
                           center_band_aniso_mu_scale(mu_aniso[1:], coords, _nc, 1, _nc.shape[1]))
                     _l, _m2, _m3, _ = rkd_spatial_dist_loss(
                         center_topk_idx, center_weights, sp_topk_idx[:, _sl], sp_weights[:, _sl],
@@ -1697,6 +1708,8 @@ def train(args):
                     args.k_vertices_per_pixel, center_geo_dist)
             loss = loss + args.cyc_weight * cyc_loss
 
+        if args.gn_near_mu_pull > 0.0 and gn_mu_anchor is not None:   # per-centre near ellipses pulled toward the global one
+            loss = loss + args.gn_near_mu_pull * (mu_aniso[1:] - gn_mu_anchor).pow(2).sum(-1).mean()
         if args.mu_smooth_weight > 0.0:
             # stage C (Tal, 2026-11-29): each centre's band ellipses pulled toward those of its --mu_smooth_k nearest centres
             _P = mu_aniso.view(len(coords), band_idx.n_bands, 3)
@@ -2040,9 +2053,15 @@ if __name__ == '__main__':
                         help='global_near_aniso with --gn_switch_step: near-stage neighbours from a ring that shrinks linearly, one '
                              'step at a time, from quantile --gn_shrink_from to this one (e.g. 1.0 -> 0.01) (Tal, 2026-12-07)')
     parser.add_argument('--gn_shrink_from', type=float, default=1.0)
-    parser.add_argument('--gn_near_mu_frozen', action='store_true',
-                        help='global_near_aniso with --gn_switch_step: after the switch every near ellipse stays the global one (lr 0), '
-                             'so a group close on the lift must stay close on the template, not just keep its shape (Tal, 2026-12-08)')
+    parser.add_argument('--gn_near_mu', default='learned', choices=['learned', 'frozen', 'circle', 'shared'],
+                        help='global_near_aniso with --gn_switch_step, the near-stage ellipses (Tal, 2026-12-08): learned = one per centre '
+                             '(old); frozen = all stay the global one (lr 0); circle = one fixed isotropic circle; shared = ONE learned ellipse '
+                             'for every centre. Per-centre learned ellipses absorb any spread, so a lift group need not stay compact')
+    parser.add_argument('--gn_near_mu_frozen', action='store_const', const='frozen', dest='gn_near_mu', help='= --gn_near_mu frozen')
+    parser.add_argument('--gn_near_mu_mult', type=float, default=1.0,
+                        help='global_near_aniso: at the switch every ellipse scale is divided by this (> 1: groups forced more compact)')
+    parser.add_argument('--gn_near_mu_pull', type=float, default=0.0,
+                        help='global_near_aniso: weight of mean ||p_c - p_global||^2 pulling each learned near ellipse toward the global one')
     parser.add_argument('--gn_near_l2', type=float, default=None,
                         help='global_near_aniso with --gn_switch_step: --lora_w_l2 weight after the switch (the pull toward the end '
                              'of the global stage); default = --lora_w_l2')
