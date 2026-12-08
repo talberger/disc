@@ -69,6 +69,17 @@ Result: **405 KB -> 132 KB (-67%)**. What changed, and the rule used:
 Advisor: Itai Lang. Baseline: BSB (`threedle/bsb`), which we are extending.
 Goal (long-term): dense correspondence between an image and a 3D object.
 
+## 2026-12-08 (MAC driving Run:ai tr1a) — SEQ FAILURE STUDY: HORSE 107510 (done) + 84341 (started) (Obsidian `Experiments/2026-12-08 Horse 107510 point 3`)
+- **ITAI TASK (Slack, Tal 12-08): who cites SHIC (arXiv 2407.18907), did they compare with it, what SHIC number they report, what they get. Update Itai.**
+  (Tal sends it himself; never send to Itai.)
+- 107510 point 3 (main 7 -> seq 89): the pixel sits on the leg/tail depth edge of the lift, so its near ring is the tail; the per-centre learned
+  ellipses (scale 0.11..13.9 at the end) absorb any spread. New flags (9a07f85, 7b1c19d): --gn_near_mu learned|frozen|circle|shared,
+  --gn_near_mu_mult, --gn_near_mu_pull (env GNMU / GNMUMULT / GNMUPULL / GNMUFIX). Frozen circle: point 3 = 10, but the tail centre is torn from
+  its own ring (99% far); smaller circles do not compress (training cannot reach it; no L2 + 448 steps helps a little). Paused by Tal.
+- 84341 (main 9/6/2 -> seq 112/32/9): fence bar cuts the visible mask across the neck; amodal barely fills it; the lift is one piece. In progress.
+  Files: data/.../newmethods/full/inv84341 (pod /workspace/newm/inv/84341, st.sh = per-instance prep).
+- Tal idea (Itai mentioned): smooth / close the lift after Pixal3D (Poisson?) — not tried.
+
 ## 2026-12-06 (MAC driving Run:ai) — FULL RUN seq 5% (Obsidian `Experiments/2026-12-05 Global + near`, section "ריצה מלאה")
 - Recipe: GN=seq NEAR=0.05 (150 global, 18 uniform nb, then 150 near) XALPHA=1 BPALPHA=1 LORA_L2=3e-4, all 1112 instances, two arms:
   stage1_gnsA05 (CENTERS=fps, Syn3D) and stage1_gnsT05 (2D-table centres, SynergyAmodal). Pod queue scripts /workspace/newm/full{,2,3}.sh, agg.py -> full_agg.json.
