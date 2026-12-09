@@ -100,7 +100,8 @@ for i in ${IDS:?}; do
 # ring, one ellipse PER CENTRE; not per segment). joint = 9 global + 9 near every step, 149 steps; seq = 149 steps of 18 global, then
 # 149 of 18 near (298 steps). GNW=<w> = the near term's weight. Sets the scope itself; give it its own OUT.
   if [ -n "${GN:-}" ]; then
-    NB=(--num_neighbors_in_segment 18 --num_neighbors_out_segment 0 --switch_nin 18 --switch_nout 0 \
+    GK=18; [ "$GN" = joint ] && GK=$(( ${GNJG:-9} + ${GNJN:-9} ))   # total neighbours per centre = global + near
+    NB=(--num_neighbors_in_segment $GK --num_neighbors_out_segment 0 --switch_nin $GK --switch_nout 0 \
         --neighbor_sampling distance_bands --band_k 18 --near_only --band_quantiles ${NEAR:?GN needs NEAR} --gn_near_weight ${GNW:-1})
     MUSCOPE=global_near_aniso
     # GNSW = first near step (default 150), GNITER = total steps (default 298): e.g. GNSW=101 GNITER=200 = 100 global + 100 near
