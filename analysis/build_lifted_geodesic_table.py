@@ -156,6 +156,7 @@ def main():
                          "fine segment; the table's coords are replaced -> train with --centers_from_table")
     ap.add_argument('--fine_seg_path', default=None, help='--centers fps: only pixels with a fine segment > 0 (as sample_center_pixels)')
     ap.add_argument('--fps_seed', type=int, default=0)
+    ap.add_argument('--fps_n', type=int, default=None, help='--centers fps: number of centres (default = the 2D table\'s count; Tal 2026-12-10: more centres test)')
     a = ap.parse_args()
     t0 = time.time()
     lift = torch.load(a.lift_path, map_location='cpu')
@@ -196,7 +197,7 @@ def main():
           f'{np.ptp(V, 0).max():.3f})', flush=True)
 
     if a.centers == 'fps':
-        coords, table = fps_centres(G, pix_v, nodes, rows, cols, safe, has, len(coords), a.fine_seg_path, a.fps_seed)
+        coords, table = fps_centres(G, pix_v, nodes, rows, cols, safe, has, a.fps_n or len(coords), a.fine_seg_path, a.fps_seed)
         table = torch.from_numpy(table)
         print(f'[lifted] --centers fps: {len(coords)} centres by geodesic farthest-point sampling on the lift [{time.time() - t0:.0f} s]', flush=True)
     else:
@@ -218,7 +219,7 @@ def main():
 
     out = dict(t2)
     if a.centers == 'fps':
-        out.update({'coords': torch.from_numpy(coords.astype(np.int64)), 'center_mode': 'fps_lift'})
+        out.update({'coords': torch.from_numpy(coords.astype(np.int64)), 'center_mode': 'fps_lift', 'num_center_pixels': int(len(coords))})
     out.update({'table': table, 'diagonal': float(table.max()), 'true_diameter_2d': diam,
                 'lifted': {'lift_path': os.path.abspath(a.lift_path), 'table_2d': os.path.abspath(a.table_2d),
                            'target_faces': a.target_faces, 'pix_map': {'nearest': 'raycast', 'triangle': 'raycast_triangle', 'splat': 'splat'}[a.pix_map], 'decimated_vertices': int(len(V)), 'largest_component_vertices': int(len(keep)),

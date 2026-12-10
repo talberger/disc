@@ -107,7 +107,8 @@ for i in ${IDS:?}; do
     # GNSW = first near step (default 150), GNITER = total steps (default 298): e.g. GNSW=101 GNITER=200 = 100 global + 100 near
     # GNSHRINK=<q> (2026-12-07): the near ring shrinks from 100% to quantile q over the near steps. GNSEQG=<k> (2026-12-07): k global neighbours kept in the near stage of seq; GNNEARL2=<w>: the L2 weight of the near stage. GNMUFIX=1 (2026-12-08): near ellipses frozen at the global one; GNMU=learned|frozen|circle|shared, GNMUMULT=<k>, GNMUPULL=<w>
     case $GN in seq) NB+=(--gn_global_k 18 --gn_near_k 0 --gn_switch_step ${GNSW:-150} ${GNSEQG:+--gn_seq_global_k $GNSEQG} ${GNNEARL2:+--gn_near_l2 $GNNEARL2} ${GNSHRINK:+--gn_shrink_to $GNSHRINK} ${GNMUFIX:+--gn_near_mu_frozen} ${GNMU:+--gn_near_mu $GNMU} ${GNMUMULT:+--gn_near_mu_mult $GNMUMULT} ${GNMUPULL:+--gn_near_mu_pull $GNMUPULL}); NITER=${GNITER:-298};;
-      global) NB+=(--gn_global_k 18 --gn_near_k 0);;   # global only, 18 uniform neighbours = stage 1 of seq (NEAR only builds the unused ring)
+      global) GK=${GNK:-18}; NB=(--num_neighbors_in_segment $GK --num_neighbors_out_segment 0 --switch_nin $GK --switch_nout 0 \
+        --neighbor_sampling distance_bands --band_k 18 --near_only --band_quantiles $NEAR --gn_near_weight ${GNW:-1} --gn_global_k $GK --gn_near_k 0);;   # GNK=<k> (2026-12-10): k uniform neighbours   # global only, 18 uniform neighbours = stage 1 of seq (NEAR only builds the unused ring)
       *) NB+=(--gn_global_k ${GNJG:-9} --gn_near_k ${GNJN:-9} ${GNMU:+--gn_near_mu $GNMU} ${GNMUMULT:+--gn_near_mu_mult $GNMUMULT});; esac   # joint: GNJG/GNJN = global / near neighbours per step (Tal 2026-12-09: 18 + 18 = main + near); GNMU=shared = near uses the global ellipse; GNMU=circle GNMUMULT=k = near is a circle of the live global radius / k (2026-12-10)
   fi
   EV=(--arm zs=$P1/pred_f.pth)
@@ -127,14 +128,14 @@ for i in ${IDS:?}; do
     fi
     RUN_OF[$real]=$ARM
     TL=$O/${tag}_mask_geo_table_${ARM}_seed0.pth
-    [ $CACHE = 1 ] && TL=$C/${tag}_lifted_$(stat -L -c '%n %s %Y' $LIFT | cat - <(echo $PM ${CENTERS:-table}) | md5sum | cut -c1-10)_seed0.pth
+    [ $CACHE = 1 ] && TL=$C/${tag}_lifted_$(stat -L -c '%n %s %Y' $LIFT | cat - <(echo $PM ${CENTERS:-table} ${FPSN:-}) | md5sum | cut -c1-10)_seed0.pth
     if [ ! -f $P2/alpha/alpha$A0/pred_f.pth ]; then
       FLIP=(); if [ $FLIPW != 0 ]; then                                  # flip consistency: features of the left-right flipped crop
         FF=$d/${tag}_pix_sdsquare_fuse16_flip.pth
         [ -f $FF ] || { python -c "from PIL import Image, ImageOps; ImageOps.mirror(Image.open('$d/$tag.png')).save('$d/${tag}_flip.png')"
           t python analysis/extract_dino_sd_features.py --img_path $d/${tag}_flip.png --save_dir $d --output_path $FF --sd_frame square_pad --cpu_postprocess > $O/features_flip.log 2>&1; }
         FLIP=(--flip_weight $FLIPW --flip_features_path $FF); fi
-      CF=(); CT=(); [ "${CENTERS:-}" = fps ] && { CF=(--centers fps --fine_seg_path $d/${tag}_fine_segments.pth); CT=(--centers_from_table); }   # CENTERS=fps (Tal, 2026-11-30): centres evenly spread on the lift
+      CF=(); CT=(); [ "${CENTERS:-}" = fps ] && { CF=(--centers fps --fine_seg_path $d/${tag}_fine_segments.pth ${FPSN:+--fps_n $FPSN}); CT=(--centers_from_table ${FPSN:+--num_center_pixels $FPSN}); }   # FPSN=<n> (2026-12-10): n fps centres   # CENTERS=fps (Tal, 2026-11-30): centres evenly spread on the lift
       [ -f ${TL%.pth}_meta.json ] && [ -f $TL ] || t python analysis/build_lifted_geodesic_table.py --lift_path $LIFT --table_2d $T2 --out_path $TL --pix_map $PM ${CF[@]+"${CF[@]}"} > $O/tablelifted_$ARM.log 2>&1
       DROP=(); [ $DROPMISS = 0 ] || DROP=(--drop_pixels_mask_path ${TL%.pth}_miss.pth)   # the lift's pixels with no surface point: never trained on
       DL=$(python -c "import json; print(json.load(open('${TL%.pth}_meta.json'))['true_diameter_2d'])")
