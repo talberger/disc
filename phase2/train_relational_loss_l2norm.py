@@ -54,7 +54,9 @@ def load_phase1_encoder_l2norm(args):
     EncoderL2Norm instead of Encoder -- see this file's module docstring for why that's required
     for a checkpoint trained by train_encoder_dino_sd_l2norm.py.
     """
-    seed_everything(args.seed)
+    # phase 1's Fourier basis _B is not in the checkpoint: it is re-created from the seed phase 1 ran with (0). --seed is the
+    # CENTRE seed and must not change it (2026-12-10: SEED=1..3 failed the resume gate) -> getattr default 0, as every run so far
+    seed_everything(getattr(args, 'phase1_seed', 0))
     encoder = EncoderL2Norm(args.depth, args.width, out_dim=args.n_classes,
                             positional_encoding=args.positional_encoding,
                             sigma=args.sigma, network_verbose=0).to(device)
