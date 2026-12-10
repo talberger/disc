@@ -64,7 +64,7 @@ for i in ${IDS:?}; do
   # OUT. The lifted table's name carries what it depends on (lift file path + size + mtime, pixmap, centres), so a changed lift builds
   # a new one. If the table-building CODE changes, delete $L/cache by hand. Run one instance's arms in ONE worker (no lock on the cache).
   # CACHEROOT=<dir> puts the cache under <dir>/<class>/lvis<i> instead (e.g. the 500G PVC; ~2.5-3.5 GB per instance, 2026-12-05)
-  # SEED=<s> (Tal, 2026-12-10, horse 84341 fragility test): centre seed (2D table) + train seed; needs CACHE=1 (own table)
+  # SEED=<s> (Tal, 2026-12-10, horse 84341 fragility test): the CENTRE seed (2D table); train seed stays 0 (a train seed != 0 fails the phase-1 reload gate: the encoder is rebuilt after torch.manual_seed(train_seed)); needs CACHE=1
   [ -n "${SEED:-}" ] && [ "${CACHE:-0}" != 1 ] && { echo 'SEED needs CACHE=1'; exit 1; }
   CACHE=${CACHE:-0}; [ $CACHE = 1 ] && { C=${CACHEROOT:+$CACHEROOT/$CLASS/$tag}; C=${C:-$L/cache}; mkdir -p $C; T2=$C/${tag}_mask_geo_table_2d_seed${SEED:-0}.pth; F=$C/${tag}_pix_sdsquare_fuse16.pth; }
   # split-mask bears: the full run's amodal mask is the geodesic domain of the 2D table AND of the training (as run_lvis_worker.py /
@@ -143,7 +143,7 @@ for i in ${IDS:?}; do
       DL=$(python -c "import json; print(json.load(open('${TL%.pth}_meta.json'))['true_diameter_2d'])")
       [ -f $P2/encoder_checkpoint.pth ] || t env PYTHONUNBUFFERED=1 python phase2/train_relational_loss_l2norm.py --obj_path $OBJ --name $NAME --init_encoder_dir $P1 \
           --object_mask_path $d/${tag}_mask.pth --fine_seg_path $d/${tag}_fine_segments.pth --pix_dino_features_path $F \
-          --width 2304 --n_classes 2304 --geodesic --temperature 0.01 --train_seed ${SEED:-0} --seed ${SEED:-0} --geo_diag_2d $DL \
+          --width 2304 --n_classes 2304 --geodesic --temperature 0.01 --train_seed 0 --seed ${SEED:-0} --geo_diag_2d $DL \
           --geo_table_3d_path $GEO3D --geo_table_2d_path $TL \
           ${RELW:+--relational_weight $RELW} --mu_mode learned --mu_scope ${MUSCOPE:-global_then_segment_aniso} --mu_lr 5e-2 ${MUSMOOTH:+--mu_smooth_weight $MUSMOOTH} --mu_fit_space abs "${NB[@]}" --mu_switch_step 150 --num_iters ${NITER:-149} \
           --cyc_weight 1.676e-05 --cyc_v2 --cyc_temperature 0.05 --cyc_return_all_pixels --cyc_return_stride 3 \
