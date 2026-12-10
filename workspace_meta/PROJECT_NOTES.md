@@ -86,6 +86,9 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   (neighbours / centres). Figure inv84341/lvis84341_lifts_all.png. ALL p2g lifts were re-run 12-06 -> every run since is on new lifts.
   OLD-lift ablation (err 1/2/3): main 9/6/2 | main+fps 50/6/2 | global 18 uniform random centres 54/6/2 | fps 51/6/2 | seq 49/6/2 |
   joint 18+18 49/6/2. Either change alone breaks point 1 -> main's 9 may be fragile (seed test next). Fig inv84341/lvis84341_oldlift_ablate.png.
+  OLD-lift near-ellipse variants (seq, err 1/2/3): frozen 50/7/0, circle 50/7/0, circle x0.5 (bigger) 50/7/2, x0.33 50/6/2, x2 (smaller)
+  99/25/2, x3 95/28/3, shared 50/6/2, 6 global kept 54/7/0, shrink 5->1% 49/7/2. Point 2 fine everywhere (6-7) except forced-smaller
+  (ring pulled to the neck). Fig inv84341/lvis84341_p2_ellipses.png (fig_p2.py). Workloads g1-g4 (8 CPU) + cpu1.
   GN=global is now called "global 18 uniform". CPU-only workload tberger3-disc-cpu1 = PVC access without a GPU.
 - Tal idea (Itai mentioned): smooth / close the lift after Pixal3D. Poisson TRIED 12-08 (poisson_lift.py, 107510 depth 8, 84341 depth 9): IoU vs amodal 0.951→0.946 / 0.948→0.923, but it did NOT close holes → Tal: not using it. Laplacian (11-25) still open.
 
