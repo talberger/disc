@@ -64,6 +64,8 @@ for i in ${IDS:?}; do
   # OUT. The lifted table's name carries what it depends on (lift file path + size + mtime, pixmap, centres), so a changed lift builds
   # a new one. If the table-building CODE changes, delete $L/cache by hand. Run one instance's arms in ONE worker (no lock on the cache).
   # CACHEROOT=<dir> puts the cache under <dir>/<class>/lvis<i> instead (e.g. the 500G PVC; ~2.5-3.5 GB per instance, 2026-12-05)
+  # SEED=<s> (Tal, 2026-12-10, horse 84341 fragility test): centre seed (2D table) + train seed; needs CACHE=1 (own table)
+  [ -n "${SEED:-}" ] && [ "${CACHE:-0}" != 1 ] && { echo 'SEED needs CACHE=1'; exit 1; }
   CACHE=${CACHE:-0}; [ $CACHE = 1 ] && { C=${CACHEROOT:+$CACHEROOT/$CLASS/$tag}; C=${C:-$L/cache}; mkdir -p $C; T2=$C/${tag}_mask_geo_table_2d_seed0.pth; F=$C/${tag}_pix_sdsquare_fuse16.pth; }
   # split-mask bears: the full run's amodal mask is the geodesic domain of the 2D table AND of the training (as run_lvis_worker.py /
   # run_lifted_instance.sh); without it the training stops at "segment 1 has no out-of-segment pixel" (7107, 206034; 2026-11-09)
@@ -84,7 +86,7 @@ for i in ${IDS:?}; do
   [ -f $F ] || t python analysis/extract_dino_sd_features.py --img_path $d/$tag.png --save_dir $d --output_path $F --sd_frame square_pad --cpu_postprocess > $O/features.log 2>&1
   [ -f $O/meta_2d_fullrun.json ] || [ ! -f $d/${tag}_mask_geo_table_2d_seed0_meta.json ] || cp $d/${tag}_mask_geo_table_2d_seed0_meta.json $O/meta_2d_fullrun.json
   [ -f $T2 ] || t python analysis/build_geodesic_tables.py --obj_path $OBJ --name $NAME --skip_3d --object_mask_path $d/${tag}_mask.pth \
-      --fine_seg_path $d/${tag}_fine_segments.pth ${AMODAL[@]+"${AMODAL[@]}"} --num_center_pixels 2048 --seed 0 --true_diameter --out_dir $(dirname $T2) > $O/table2d.log 2>&1
+      --fine_seg_path $d/${tag}_fine_segments.pth ${AMODAL[@]+"${AMODAL[@]}"} --num_center_pixels 2048 --seed ${SEED:-0} --true_diameter --out_dir $(dirname $T2) > $O/table2d.log 2>&1
   NSEG=$(python -c "import torch; print(int((torch.unique(torch.as_tensor(torch.load('$d/${tag}_fine_segments.pth'))) > 0).sum()))")
   if [ $NSEG -eq 1 ]; then NB=(--num_neighbors_in_segment 16 --num_neighbors_out_segment 0 --switch_nin 16 --switch_nout 0)
   else NB=(--num_neighbors_in_segment 8 --num_neighbors_out_segment 8 --switch_nin 16 --switch_nout 0); fi
@@ -128,7 +130,7 @@ for i in ${IDS:?}; do
     fi
     RUN_OF[$real]=$ARM
     TL=$O/${tag}_mask_geo_table_${ARM}_seed0.pth
-    [ $CACHE = 1 ] && TL=$C/${tag}_lifted_$(stat -L -c '%n %s %Y' $LIFT | cat - <(echo $PM ${CENTERS:-table} ${FPSN:-}) | md5sum | cut -c1-10)_seed0.pth
+    [ $CACHE = 1 ] && TL=$C/${tag}_lifted_$(stat -L -c '%n %s %Y' $LIFT | cat - <(echo $PM ${CENTERS:-table} ${FPSN:-} ${SEED:-}) | md5sum | cut -c1-10)_seed0.pth
     if [ ! -f $P2/alpha/alpha$A0/pred_f.pth ]; then
       FLIP=(); if [ $FLIPW != 0 ]; then                                  # flip consistency: features of the left-right flipped crop
         FF=$d/${tag}_pix_sdsquare_fuse16_flip.pth
@@ -141,7 +143,7 @@ for i in ${IDS:?}; do
       DL=$(python -c "import json; print(json.load(open('${TL%.pth}_meta.json'))['true_diameter_2d'])")
       [ -f $P2/encoder_checkpoint.pth ] || t env PYTHONUNBUFFERED=1 python phase2/train_relational_loss_l2norm.py --obj_path $OBJ --name $NAME --init_encoder_dir $P1 \
           --object_mask_path $d/${tag}_mask.pth --fine_seg_path $d/${tag}_fine_segments.pth --pix_dino_features_path $F \
-          --width 2304 --n_classes 2304 --geodesic --temperature 0.01 --train_seed 0 --geo_diag_2d $DL \
+          --width 2304 --n_classes 2304 --geodesic --temperature 0.01 --train_seed ${SEED:-0} --seed ${SEED:-0} --geo_diag_2d $DL \
           --geo_table_3d_path $GEO3D --geo_table_2d_path $TL \
           ${RELW:+--relational_weight $RELW} --mu_mode learned --mu_scope ${MUSCOPE:-global_then_segment_aniso} --mu_lr 5e-2 ${MUSMOOTH:+--mu_smooth_weight $MUSMOOTH} --mu_fit_space abs "${NB[@]}" --mu_switch_step 150 --num_iters ${NITER:-149} \
           --cyc_weight 1.676e-05 --cyc_v2 --cyc_temperature 0.05 --cyc_return_all_pixels --cyc_return_stride 3 \
