@@ -78,6 +78,10 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   its own ring (99% far); smaller circles do not compress (training cannot reach it; no L2 + 448 steps helps a little). Paused by Tal.
 - 84341 (main 9/6/2 -> seq 112/32/9): fence bar cuts the visible mask across the neck; amodal barely fills it; the lift is one piece. In progress.
   Files: data/.../newmethods/full/inv84341 (pod /workspace/newm/inv/84341, st.sh = per-instance prep).
+- 12-10 FOUND: main (11-23, 9/6/2) trained on the OLD pix2gestalt lift (479051 v, IoU 0.960; Mac copy data/pvc_archive/geom_full_p2g); every GN run
+  (12-06+) on the Pixal3D RE-RUN (lift_p2g.sh, /data500/geom_p2g, 475920 v, IoU 0.947; Pixal3D is not deterministic at seed 42). Old lift on the
+  pod: geom_full/horse_lvis84341_p2gold_lift.pth (ARMS=lifted_amodal=p2gold@triangle). Queued (ab.sh): mainnow, mainold, gnglold, gnsold.
+  GN=global is now called "global 18 uniform". CPU-only workload tberger3-disc-cpu1 = PVC access without a GPU.
 - Tal idea (Itai mentioned): smooth / close the lift after Pixal3D. Poisson TRIED 12-08 (poisson_lift.py, 107510 depth 8, 84341 depth 9): IoU vs amodal 0.951→0.946 / 0.948→0.923, but it did NOT close holes → Tal: not using it. Laplacian (11-25) still open.
 
 ## 2026-12-06 (MAC driving Run:ai) — FULL RUN seq 5% (Obsidian `Experiments/2026-12-05 Global + near`, section "ריצה מלאה")
