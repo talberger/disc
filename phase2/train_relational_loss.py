@@ -1351,7 +1351,14 @@ def train(args):
                     _nc = sp_coords[:, _sl]
                     if _nc.shape[1] == 0:
                         continue
-                    _s = (aniso_scale_from_params(mu_aniso[:1].expand(num_centers, 3), coords, _nc) if _name == 'global' else
+                    if _name == 'near' and args.gn_switch_step is None and args.gn_near_mu == 'circle':
+                        # joint + circle (Tal, 2026-12-10): near = isotropic circle of the LIVE global ellipse's mean radius / mult,
+                        # detached (the global term alone learns the global ellipse); no per-centre near ellipses
+                        _r = 0.5 * (mu_aniso[0, 0] + mu_aniso[0, 1]).detach() - float(np.log(args.gn_near_mu_mult))
+                        _p = torch.stack([_r, _r, torch.zeros_like(_r)])
+                        _s = aniso_scale_from_params(_p.unsqueeze(0).expand(num_centers, 3), coords, _nc)
+                    else:
+                        _s = (aniso_scale_from_params(mu_aniso[:1].expand(num_centers, 3), coords, _nc) if _name == 'global' else
                           aniso_scale_from_params(mu_aniso[:1].expand(num_centers, 3), coords, _nc) if args.gn_near_mu == 'shared' else
                           center_band_aniso_mu_scale(mu_aniso[1:], coords, _nc, 1, _nc.shape[1]))
                     _l, _m2, _m3, _ = rkd_spatial_dist_loss(
