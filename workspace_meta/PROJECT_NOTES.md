@@ -94,6 +94,7 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   (vs joint learned 49/6/2) -> a fixed near circle from step 0 hurts; in seq it is harmless (x1 50/7/0). Learned near ellipse at GT 2 = x0.98
   of the global (it fits the current map, so it never pushes it). Fig lvis84341_p2_joint_circle.png.
   point-1 view of all runs (fig_pt.py PT=1 -> lvis84341_p1_all.png): only main lands on the right hind leg (9); global/seq/joint learned/most circles map the ring to the OTHER hind leg (~50 = left/right swap); circle >=1.5x smaller and joint+circle jump to a front leg (95-125)
+  main vs global 18 uniform (both old lift p2gold, same table diag 1.3512, same global ellipse ~0.96/0.93, 149 steps, train seed 0): only 2 differences -- (a) neighbours: main 8 in-segment + 8 out (fine segments: 1=body 22568 px, 2=near hind leg 1548 px, 3=chest 1265 px; GT1 is in seg 2 -> 50% of its pairs on the leg) vs 18 uniform over the mask (6% on the leg); (b) centres random (149 on seg 2) vs fps (231). Each change alone breaks main: main+fps 50, global+random 54 -> main 9 may be fragile; next = seed test. Fig lvis84341_main_vs_global_neigh.png
   GN=global is now called "global 18 uniform". CPU-only workload tberger3-disc-cpu1 = PVC access without a GPU.
 - Tal idea (Itai mentioned): smooth / close the lift after Pixal3D. Poisson TRIED 12-08 (poisson_lift.py, 107510 depth 8, 84341 depth 9): IoU vs amodal 0.951→0.946 / 0.948→0.923, but it did NOT close holes → Tal: not using it. Laplacian (11-25) still open.
 
