@@ -92,8 +92,8 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   + circle forced 1.2x smaller 48/9/0, 1.5x 98/9/2, 1.7x 98/18/2 (point 1 breaks at 1.5x; point 2 ring starts compacting). Fig lvis84341_p2_shrink.png.
   joint 18+18 + near = circle of the live global radius / k (new: GNMU=circle GNMUMULT=k with GN=joint): x1 118/17/6, x1.7 125/22/6
   (vs joint learned 49/6/2) -> a fixed near circle from step 0 hurts; in seq it is harmless (x1 50/7/0). Learned near ellipse at GT 2 = x0.98
-  point-1 view of all runs (fig_pt.py PT=1 -> lvis84341_p1_all.png): only main lands on the right hind leg (9); global/seq/joint learned/most circles map the ring to the OTHER hind leg (~50 = left/right swap); circle >=1.5x smaller and joint+circle jump to a front leg (95-125)
   of the global (it fits the current map, so it never pushes it). Fig lvis84341_p2_joint_circle.png.
+  point-1 view of all runs (fig_pt.py PT=1 -> lvis84341_p1_all.png): only main lands on the right hind leg (9); global/seq/joint learned/most circles map the ring to the OTHER hind leg (~50 = left/right swap); circle >=1.5x smaller and joint+circle jump to a front leg (95-125)
   GN=global is now called "global 18 uniform". CPU-only workload tberger3-disc-cpu1 = PVC access without a GPU.
 - Tal idea (Itai mentioned): smooth / close the lift after Pixal3D. Poisson TRIED 12-08 (poisson_lift.py, 107510 depth 8, 84341 depth 9): IoU vs amodal 0.951→0.946 / 0.948→0.923, but it did NOT close holes → Tal: not using it. Laplacian (11-25) still open.
 
