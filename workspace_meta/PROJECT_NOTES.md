@@ -84,6 +84,8 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   RESULT (err 1/2/3): main recipe old lift 9/6/2 (= 11-23 main, so the CODE is fine) vs NEW lift 43/34/5; global 18 uniform old 51/6/2 vs new
   119/34/7; seq old 49/6/2 vs new 112/32/9. -> the lift re-run broke points 2 (and half of 1). Left on the old lift: point 1, main 9 vs 49-51
   (neighbours / centres). Figure inv84341/lvis84341_lifts_all.png. ALL p2g lifts were re-run 12-06 -> every run since is on new lifts.
+  OLD-lift ablation (err 1/2/3): main 9/6/2 | main+fps 50/6/2 | global 18 uniform random centres 54/6/2 | fps 51/6/2 | seq 49/6/2 |
+  joint 18+18 49/6/2. Either change alone breaks point 1 -> main's 9 may be fragile (seed test next). Fig inv84341/lvis84341_oldlift_ablate.png.
   GN=global is now called "global 18 uniform". CPU-only workload tberger3-disc-cpu1 = PVC access without a GPU.
 - Tal idea (Itai mentioned): smooth / close the lift after Pixal3D. Poisson TRIED 12-08 (poisson_lift.py, 107510 depth 8, 84341 depth 9): IoU vs amodal 0.951→0.946 / 0.948→0.923, but it did NOT close holes → Tal: not using it. Laplacian (11-25) still open.
 
