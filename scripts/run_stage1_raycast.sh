@@ -66,7 +66,7 @@ for i in ${IDS:?}; do
   # CACHEROOT=<dir> puts the cache under <dir>/<class>/lvis<i> instead (e.g. the 500G PVC; ~2.5-3.5 GB per instance, 2026-12-05)
   # SEED=<s> (Tal, 2026-12-10, horse 84341 fragility test): centre seed (2D table) + train seed; needs CACHE=1 (own table)
   [ -n "${SEED:-}" ] && [ "${CACHE:-0}" != 1 ] && { echo 'SEED needs CACHE=1'; exit 1; }
-  CACHE=${CACHE:-0}; [ $CACHE = 1 ] && { C=${CACHEROOT:+$CACHEROOT/$CLASS/$tag}; C=${C:-$L/cache}; mkdir -p $C; T2=$C/${tag}_mask_geo_table_2d_seed0.pth; F=$C/${tag}_pix_sdsquare_fuse16.pth; }
+  CACHE=${CACHE:-0}; [ $CACHE = 1 ] && { C=${CACHEROOT:+$CACHEROOT/$CLASS/$tag}; C=${C:-$L/cache}; mkdir -p $C; T2=$C/${tag}_mask_geo_table_2d_seed${SEED:-0}.pth; F=$C/${tag}_pix_sdsquare_fuse16.pth; }
   # split-mask bears: the full run's amodal mask is the geodesic domain of the 2D table AND of the training (as run_lvis_worker.py /
   # run_lifted_instance.sh); without it the training stops at "segment 1 has no out-of-segment pixel" (7107, 206034; 2026-11-09)
   AMODAL=(); [ -f $d/${tag}_amodal_mask.pth ] && AMODAL=(--geodesic_domain_mask_path $d/${tag}_amodal_mask.pth)
