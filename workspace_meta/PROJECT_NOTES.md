@@ -69,6 +69,23 @@ Result: **405 KB -> 132 KB (-67%)**. What changed, and the rule used:
 Advisor: Itai Lang. Baseline: BSB (`threedle/bsb`), which we are extending.
 Goal (long-term): dense correspondence between an image and a 3D object.
 
+## 2026-12-11 (MAC + Run:ai) — 107510 ON THE OLD LIFT + TEMPLATE -> LIFT DEFORMATION (new direction)
+- 84341 closed (see 12-08 entry). 107510 had the same trap: main (17/3/7) ran on the 11-23 lift (table diag 1.617), the 12-08 seq/ellipse study on
+  the 12-06 re-run (diag 1.441; 497229 vs 483662 v). Old lift uploaded (port-forward) -> geom_full/horse_lvis107510_p2gold_lift.pth.
+  Old lift: main 17/3/7 (= the old main exactly), seq 29/5.5/17 (new lift 89/3/89). -> the 12-08 point-3 study was mostly the lift.
+- Blue-point compression study (Tal: smaller circle should compress the ring but did not): seq on the old lift, 150 global + 600 near, KEEPSTEPS=25
+  (new flag: pred_f every k steps), circle x1 / x2-smaller, with / without L2 (GNNEARL2=0): stage1_c1l2 c2l2 c1nol2 c2nol2. Blue ring on the old
+  lift: inv107510/ring_old_blue.py (edge 0.100, 1602 px). Per-step pixel maps: /workspace/newm/inv/107510/pixsteps.sh (needs a GPU).
+- NEW DIRECTION (Tal, from Rotem / Itai): deform the canonical template onto the lift, ray-cast pixels onto the deformed template = a template vertex
+  per pixel with no training. Code: analysis/deform_template_to_lift.py, using SemGeo-Gen's own CPA code (github BGU-CS-VIL/SemGeo-Gen @c489a0f,
+  cloned to ~/Projects/ext/SemGeo-Gen). GTM (generate-track-match.github.io) has no code yet ("coming soon"). Alignment: scan (2000 rotations +
+  Chamfer + similarity ICP, no model) | main | zs (RANSAC similarity from our pixel map); Chamfer sym | weighted (lift->template x3). Mac CPU ~45 min each.
+  Results (IoU vs amodal mask; errors 1/2/3; lift IoU 0.960 / 0.964):
+  84341  scan_w 0.834 44/12/0 | scan_s 0.807 41/13/0 | main_w 0.821 44/10/2 | zs_w 0.820 44/12/0   (main 9/6/2, SHIC 94/61/10)
+  107510 scan_w 0.745 74/5/24 | scan_s 0.694 98/3/20 | main_w 0.720 72/16/28 | zs_w 0.766 73/8/27 (main 17/3/7, SHIC 80/8/22)
+  The 6^3 CPA grid moves the body but not single legs (legs stay in the template pose) -> IoU 0.75-0.83, leg points wrong. Figures
+  data/deform/lvis<i>_deform_scan_weighted.png (fig_deform.py). Next ideas: finer grid, per-leg / ARAP deformation, or pose first.
+
 ## 2026-12-08 (MAC driving Run:ai tr1a) — SEQ FAILURE STUDY: HORSE 107510 (done) + 84341 (started) (Obsidian `Experiments/2026-12-08 Horse 107510 point 3`)
 - **ITAI TASK (Slack, Tal 12-08): who cites SHIC (arXiv 2407.18907), did they compare with it, what SHIC number they report, what they get. Update Itai.**
   (Tal sends it himself; never send to Itai.)
