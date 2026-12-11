@@ -147,9 +147,13 @@ for i in ${IDS:?}; do
           --geo_table_3d_path $GEO3D --geo_table_2d_path $TL \
           ${RELW:+--relational_weight $RELW} --mu_mode learned --mu_scope ${MUSCOPE:-global_then_segment_aniso} --mu_lr 5e-2 ${MUSMOOTH:+--mu_smooth_weight $MUSMOOTH} --mu_fit_space abs "${NB[@]}" --mu_switch_step 150 --num_iters ${NITER:-149} \
           --cyc_weight 1.676e-05 --cyc_v2 --cyc_temperature 0.05 --cyc_return_all_pixels --cyc_return_stride 3 \
-          --lora_w_rank $LORA_RANK --lora_w_train_alpha $LORA_TALPHA --lora_w_l2 $LORA_L2 --lora_w_layers all --lora_w_lr 1e-3 ${AMODAL[@]+"${AMODAL[@]}"} --no_step_checkpoints ${FLIP[@]+"${FLIP[@]}"} ${DROP[@]+"${DROP[@]}"} ${CT[@]+"${CT[@]}"} --out_dir $P2 > $P2.train.log 2>&1
+          --lora_w_rank $LORA_RANK --lora_w_train_alpha $LORA_TALPHA --lora_w_l2 $LORA_L2 --lora_w_layers all --lora_w_lr 1e-3 ${AMODAL[@]+"${AMODAL[@]}"} $([ -n "${KEEPSTEPS:-}" ] && echo --checkpoint_every $KEEPSTEPS || echo --no_step_checkpoints) ${FLIP[@]+"${FLIP[@]}"} ${DROP[@]+"${DROP[@]}"} ${CT[@]+"${CT[@]}"} --out_dir $P2 > $P2.train.log 2>&1
       python analysis/export_pred_f_lora_alpha.py --obj_path $OBJ --name $NAME --phase1_checkpoint $P1/encoder_checkpoint.pth \
           --lora_checkpoint $P2/encoder_checkpoint.pth --alphas $ALPHAS --out_dir $P2/alpha > /dev/null
+      # KEEPSTEPS=<k> (Tal, 2026-12-11, 107510 compression study): a step checkpoint every k steps -> $P2/steps/step<n>/alpha1/pred_f.pth
+      if [ -n "${KEEPSTEPS:-}" ]; then for ck in $P2/encoder_checkpoint_step*.pth; do sn=$(basename $ck .pth); sn=${sn#encoder_checkpoint_}
+        python analysis/export_pred_f_lora_alpha.py --obj_path $OBJ --name $NAME --phase1_checkpoint $P1/encoder_checkpoint.pth \
+          --lora_checkpoint $ck --alphas 1 --out_dir $P2/steps/$sn > /dev/null; done; fi
       rm -f $P2/encoder_checkpoint*.pth; [ $CACHE = 1 ] || rm -f $TL ${TL%.pth}_miss.pth
     fi
     arms $ARM $P2
