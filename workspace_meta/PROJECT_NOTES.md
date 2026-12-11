@@ -76,6 +76,10 @@ Goal (long-term): dense correspondence between an image and a 3D object.
 - Blue-point compression study (Tal: smaller circle should compress the ring but did not): seq on the old lift, 150 global + 600 near, KEEPSTEPS=25
   (new flag: pred_f every k steps), circle x1 / x2-smaller, with / without L2 (GNNEARL2=0): stage1_c1l2 c2l2 c1nol2 c2nol2. Blue ring on the old
   lift: inv107510/ring_old_blue.py (edge 0.100, 1602 px). Per-step pixel maps: /workspace/newm/inv/107510/pixsteps.sh (needs a GPU).
+  RESULT (fig inv107510/lvis107510_blue_steps.png, fig_blue_steps.py): template spread of the blue ring (mean geodesic ring px -> centre /
+  template diameter) falls 0.25 -> 0.17 in the GLOBAL stage, then stays flat for 600 near steps in all 4 runs (x1 0.174->0.173, no L2 0.172; x2 0.171
+  ->0.169, x2 no L2 0.167; target of x2 = 0.086). The same ring on the lift = 0.043 of the lift diameter. -> the near term does not move it at all
+  (not L2, not steps); open: why (near loss gradient? saturation?).
 - NEW DIRECTION (Tal, from Rotem / Itai): deform the canonical template onto the lift, ray-cast pixels onto the deformed template = a template vertex
   per pixel with no training. Code: analysis/deform_template_to_lift.py, using SemGeo-Gen's own CPA code (github BGU-CS-VIL/SemGeo-Gen @c489a0f,
   cloned to ~/Projects/ext/SemGeo-Gen). GTM (generate-track-match.github.io) has no code yet ("coming soon"). Alignment: scan (2000 rotations +
