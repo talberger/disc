@@ -93,6 +93,10 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   107510 scan_w 0.745 74/5/24 | scan_s 0.694 98/3/20 | main_w 0.720 72/16/28 | zs_w 0.766 73/8/27 (main 17/3/7, SHIC 80/8/22)
   The 6^3 CPA grid moves the body but not single legs (legs stay in the template pose) -> IoU 0.75-0.83, leg points wrong. Figures
   data/deform/lvis<i>_deform_scan_weighted.png (fig_deform.py). Next ideas: finer grid, per-leg / ARAP deformation, or pose first.
+  Finer CPA grid (12-12, weighted Chamfer, Mac ~1 h each): IoU / errors 1/2/3
+  84341  scan g10 0.864 46/8/0 | scan g15 0.873 43/7/6 | zs g10 0.859 51/10/1 | zs g15 0.872 51/15/0
+  107510 scan g10 0.805 32/5/17 | scan g15 0.861 23/5/16 | zs g10 0.825 80/8/33 | zs g15 0.857 47/8/23
+  -> IoU rises with the grid (0.75-0.83 at 6^3 -> 0.86-0.87 at 15^3); 107510 scan g15 23/5/16 beats SHIC 80/8/22, still behind main 17/3/7.
 
 ## 2026-12-08 (MAC driving Run:ai tr1a) — SEQ FAILURE STUDY: HORSE 107510 (done) + 84341 (started) (Obsidian `Experiments/2026-12-08 Horse 107510 point 3`)
 - **ITAI TASK (Slack, Tal 12-08): who cites SHIC (arXiv 2407.18907), did they compare with it, what SHIC number they report, what they get. Update Itai.**
