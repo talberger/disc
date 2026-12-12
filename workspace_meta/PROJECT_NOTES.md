@@ -91,6 +91,12 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   -> the ring DOES compress, more with a smaller circle; most of it right at the switch. Training metric checked on the pod (nearchk.py, expected
   geodesic k10 T.01, centre 650 at (228,152)): agrees (c2nol2 .043 -> .018). Figs fixed: lvis107510_blue_small.png (x1-x4 + joint), blue_all, blue_steps.
   New runs (old lift): c3l2 c3nol2 c4l2 c4nol2 (seq GNMUMULT=3/4), jc2 jc3 (joint circle /2 /3).
+  Far px (c3l2, 23 px, lvis107510_blue_far.png): trained (in 57-78 centres' rings), training metric agrees; their top-10 split between thigh
+  (734/747/750/757) and HOOF (4820-4835) -> soft-snap averages to mid-leg (lvis107510_trace10.png). Reading with argmax / T=0.002: tighter
+  but GT3 -> ~50 (not a fix). ONE representative (Tal): all 2048 centres = centre 650, else = c3l2 (one650.sh, NEAR=0.032 = same edge):
+  ring 15 vertices, 0% far, no hoof candidates even at step 150 (lvis107510_trace10_one650.png) -> OTHER centres pulled them to the hoof.
+  NEW --self_disp_weight (SELFDISP=): each sampled pixel's own top-K spread sum w w G / diam; runs sd02 / sd10 (= c3l2 + 0.02 / 0.1).
+  Obsidian: Experiments/2026-12-12 Horses 84341 and 107510, template deformation.
 - NEW DIRECTION (Tal, from Rotem / Itai): deform the canonical template onto the lift, ray-cast pixels onto the deformed template = a template vertex
   per pixel with no training. Code: analysis/deform_template_to_lift.py, using SemGeo-Gen's own CPA code (github BGU-CS-VIL/SemGeo-Gen @c489a0f,
   cloned to ~/Projects/ext/SemGeo-Gen). GTM (generate-track-match.github.io) has no code yet ("coming soon"). Alignment: scan (2000 rotations +
