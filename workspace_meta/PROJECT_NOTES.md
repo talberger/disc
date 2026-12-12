@@ -80,6 +80,10 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   template diameter) falls 0.25 -> 0.17 in the GLOBAL stage, then stays flat for 600 near steps in all 4 runs (x1 0.174->0.173, no L2 0.172; x2 0.171
   ->0.169, x2 no L2 0.167; target of x2 = 0.086). The same ring on the lift = 0.043 of the lift diameter. -> the near term does not move it at all
   (not L2, not steps); open: why (near loss gradient? saturation?).
+  All arms on the OLD lift (fig inv107510/lvis107510_blue_all.png, fig_blue_all.py; ring shown on the lift too). New runs 12-12 (g1-g4,
+  /workspace/newm/inv/107510/{glold,j18old,jc10,seqlrn}.sh): global 18 uniform 26/5.5/43 | joint 18+18 learned 25/3.6/4.3 | joint circle 99/5.5/18 |
+  seq learned (750 steps) 33/5.5/49. Blue ring spread on the template (lift 0.043): zs .198, main .194, global .176, joint .186, joint circle .186,
+  seq learned .185, seq circles .167-.173. -> no arm compresses the ring; every trained arm stretches it down the leg toward the hoof.
 - NEW DIRECTION (Tal, from Rotem / Itai): deform the canonical template onto the lift, ray-cast pixels onto the deformed template = a template vertex
   per pixel with no training. Code: analysis/deform_template_to_lift.py, using SemGeo-Gen's own CPA code (github BGU-CS-VIL/SemGeo-Gen @c489a0f,
   cloned to ~/Projects/ext/SemGeo-Gen). GTM (generate-track-match.github.io) has no code yet ("coming soon"). Alignment: scan (2000 rotations +
