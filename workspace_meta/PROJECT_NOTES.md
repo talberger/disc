@@ -96,6 +96,9 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   but GT3 -> ~50 (not a fix). ONE representative (Tal): all 2048 centres = centre 650, else = c3l2 (one650.sh, NEAR=0.032 = same edge):
   ring 15 vertices, 0% far, no hoof candidates even at step 150 (lvis107510_trace10_one650.png) -> OTHER centres pulled them to the hoof.
   NEW --self_disp_weight (SELFDISP=): each sampled pixel's own top-K spread sum w w G / diam; runs sd02 / sd10 (= c3l2 + 0.02 / 0.1).
+  RESULT self-dispersion (sd02 / sd10, trace10_sd*.png): weights sharpen INSIDE each cluster but the thigh/hoof split stays (sd10 even more
+  hoof weight); ring 35-36 vertices, 2.5-3.7% far (c3l2 38, 2.0%) -> does not help. The pull comes from other centres (one650).
+  g2/g3 were found Stopped 20:37 UTC (not by me; runs had finished 18:35/18:38).
   Obsidian: Experiments/2026-12-12 Horses 84341 and 107510, template deformation.
 - NEW DIRECTION (Tal, from Rotem / Itai): deform the canonical template onto the lift, ray-cast pixels onto the deformed template = a template vertex
   per pixel with no training. Code: analysis/deform_template_to_lift.py, using SemGeo-Gen's own CPA code (github BGU-CS-VIL/SemGeo-Gen @c489a0f,
