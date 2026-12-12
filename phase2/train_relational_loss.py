@@ -1466,6 +1466,19 @@ def train(args):
                 print('    flip term: mean d(mirror(I), flip(I)) %.4f of the diameter, weighted loss %.6f (spatial %.6f)'
                       % (_dflip.mean().item(), args.flip_weight * flip_loss.item(), sdist_loss.item()))
 
+        if args.self_disp_weight > 0:
+            # --self_disp_weight (Tal, 2026-12-12, horse 107510): each sampled pixel's OWN top-K candidates should sit together on the
+            # template -- expected geodesic between two draws from its soft map, sum_ab w_a w_b G[v_a, v_b] / diameter. A pixel split
+            # between two far places (thigh + hoof) soft-snaps to the middle of the leg; this term pushes it to commit to one side.
+            _g = geo_table_3d[topk_idx.unsqueeze(2), topk_idx.unsqueeze(1)]                         # [N, K, K]
+            _disp = (_g * weights.unsqueeze(2) * weights.unsqueeze(1)).sum((1, 2)) / mu_3D_reference
+            sd_loss = _disp.mean()
+            loss = loss + args.self_disp_weight * sd_loss
+            if step == 1 or step % 25 == 0:
+                print('    self-dispersion: mean %.4f, p90 %.4f of the diameter, weighted loss %.6f (spatial %.6f)'
+                      % (_disp.mean().item(), torch.quantile(_disp.detach().float(), 0.9).item(),
+                         args.self_disp_weight * sd_loss.item(), sdist_loss.item()))
+
         # --- XSEG cross-segment feature term (Tal, 2026-10-19) ----------------------------------------------
         # The cross-segment suffix of the neighbour axis, which rkd_spatial_dist no longer sees. 'off' skips
         # the block, so every earlier run is bit-identical (no RNG is consumed here either way).
@@ -2322,6 +2335,9 @@ if __name__ == '__main__':
                              'correctly. See modules/vertex_balance_loss.py\'s CONCLUSION note.')
     parser.add_argument('--flip_features_path', type=str, default=None,
                         help='pixel features of the image flipped left-right (same extractor), for --flip_weight')
+    parser.add_argument('--self_disp_weight', type=float, default=0.0,
+                        help='(2026-12-12) weight of each sampled pixel\'s own soft-map spread on the template, sum_ab w_a w_b G[v_a, v_b] '
+                             '/ diameter -- --geodesic only; 0 = off (byte-identical runs)')
     parser.add_argument('--flip_weight', type=float, default=0.0,
                         help='flip consistency (2026-11-17): pixel (r, W-1-c) of the flipped image should map to the mirror of pixel '
                              '(r, c); 0 = off (byte-identical runs)')
