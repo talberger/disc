@@ -99,6 +99,10 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   RESULT self-dispersion (sd02 / sd10, trace10_sd*.png): weights sharpen INSIDE each cluster but the thigh/hoof split stays (sd10 even more
   hoof weight); ring 35-36 vertices, 2.5-3.7% far (c3l2 38, 2.0%) -> does not help. The pull comes from other centres (one650).
   g2/g3 were found Stopped 20:37 UTC (not by me; runs had finished 18:35/18:38).
+  NEW --gn_near_one_center (GNONE=<i>): seq near stage with centre i in all slots, global stage keeps all. gn650 (= c3l2 + GNONE=650):
+  maps identical to c3l2 up to step 125 (sanity; ring 42% far at 125); after near: 9 vertices, 0% far (c3l2 38, 2%), no hoof candidates
+  (lvis107510_trace10_gn650.png) -> the hoof pull is made in the NEAR stage by OTHER centres, not inherited from the global stage.
+  Obsidian split (Tal): 'Experiments/2026-12-12 Horses 84341 and 107510' + 'Experiments/2026-12-12 Template deformation to lift'.
   Obsidian: Experiments/2026-12-12 Horses 84341 and 107510, template deformation.
 - NEW DIRECTION (Tal, from Rotem / Itai): deform the canonical template onto the lift, ray-cast pixels onto the deformed template = a template vertex
   per pixel with no training. Code: analysis/deform_template_to_lift.py, using SemGeo-Gen's own CPA code (github BGU-CS-VIL/SemGeo-Gen @c489a0f,
