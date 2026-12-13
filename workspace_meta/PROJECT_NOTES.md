@@ -69,6 +69,19 @@ Result: **405 KB -> 132 KB (-67%)**. What changed, and the rule used:
 Advisor: Itai Lang. Baseline: BSB (`threedle/bsb`), which we are extending.
 Goal (long-term): dense correspondence between an image and a 3D object.
 
+## 2026-12-13 (MAC driving Run:ai) — RING CAP on 107510 + FULL RUN ring cap 5 (Obsidian `Experiments/2026-12-12 Horses 84341 and 107510`)
+- Ring cap (`--near_hinge_weight` / HINGE=): relu(d3D/diam - tau)^2 on near pairs, tau = near edge / lift diameter (0.064). 107510 old lift,
+  far ring px of the blue pixel (of 1151) / GT err 1/2/3: joint learned 244 25/4/4 | cap 1 66 94/5/2 | cap 3 5 78/9/22 | cap 5 5 73/9/22 |
+  cap 10 0 75/9/23 | cap 30 2 76/9/24 | global + cap 10 (GNW=0, no near) 0 75/9/23 (97% same px as joint) | global + cap 1 40 87/5/7.
+  Tal: GT1 label is wrong (the cap answer is right), GT3 label imprecise -> cap works. Figs inv107510/lvis107510_bp_ringcap{,_w}.png,
+  lvis107510_blue_far_{gcap,capw}.png (backproj rendered locally: obj->ply nearest + 0.7 blend = identical to pod backproj).
+- FULL RUN started 22:10, Tal's pick weight 5, both arms (near adds or not = open): stage1_cap5J (GN=joint 18+18 fps HINGE=5) and
+  stage1_cap5G (same, GNW=0), amsyn lifts (15 fail15 = amsynctx, 207043 amsynforce), 1129 instances. Pod /workspace/newm/fullcap.sh +
+  fullcap/list.txt (claim/done queue). /workspace is FULL (1.6G) -> outputs in /data500/fullcap_out, symlinked as <LROOT>/lvis<i>/stage1_cap5*.
+  28 workers = 2/GPU on g1 g2 g4 tr1b-d (1 GPU) + tr4a tr4b (4 GPU); g3 tr1a tr4c tr4d were Pending -> suspended. ~10 min/instance/worker.
+- Run:ai login: plain `runai login` (browser SSO, no code).
+- NEXT: aggregate (like agg.py) cap5J / cap5G vs SHIC / SynergyAmodal / gnsT05, backproj figures; suspend workloads when done.
+
 ## 2026-12-11 (MAC + Run:ai) — 107510 ON THE OLD LIFT + TEMPLATE -> LIFT DEFORMATION (new direction)
 - 84341 closed (see 12-08 entry). 107510 had the same trap: main (17/3/7) ran on the 11-23 lift (table diag 1.617), the 12-08 seq/ellipse study on
   the 12-06 re-run (diag 1.441; 497229 vs 483662 v). Old lift uploaded (port-forward) -> geom_full/horse_lvis107510_p2gold_lift.pth.
