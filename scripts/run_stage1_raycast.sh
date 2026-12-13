@@ -28,6 +28,7 @@
 # 2026-11-22: BPALPHA (default: the first XALPHA, else 0.5) = the read-time alpha of the back-projection; the main recipe reads at 1 (BPALPHA=1 XALPHA="1").
 # 2026-11-24: DROPMISS=1 = the lift's mask pixels with no surface point ("red") are never a center, a neighbour or a cycle
 #   return pixel (train_relational_loss.py --drop_pixels_mask_path; same centers and table otherwise). Tal, horse 170401.
+# 2026-12-13 (107510): TEMP=<T> = training softmax temperature (default 0.01; eval keeps 0.01).
 # 2026-12-13 (107510): DROPC=i,j,.. = phase2 --drop_centers (table centres switched off).
 # 2026-12-12 (107510): SELFDISP=<w> = phase2 --self_disp_weight (each pixel's own top-K spread on the template).
 # 2026-11-17 (6462): FLIPW=<w> adds the flip-consistency term (phase2 --flip_weight; flipped-crop features built once).
@@ -145,7 +146,7 @@ for i in ${IDS:?}; do
       DL=$(python -c "import json; print(json.load(open('${TL%.pth}_meta.json'))['true_diameter_2d'])")
       [ -f $P2/encoder_checkpoint.pth ] || t env PYTHONUNBUFFERED=1 python phase2/train_relational_loss_l2norm.py --obj_path $OBJ --name $NAME --init_encoder_dir $P1 \
           --object_mask_path $d/${tag}_mask.pth --fine_seg_path $d/${tag}_fine_segments.pth --pix_dino_features_path $F \
-          --width 2304 --n_classes 2304 --geodesic --temperature 0.01 --train_seed 0 --seed ${SEED:-0} --geo_diag_2d $DL \
+          --width 2304 --n_classes 2304 --geodesic --temperature ${TEMP:-0.01} --train_seed 0 --seed ${SEED:-0} --geo_diag_2d $DL \
           --geo_table_3d_path $GEO3D --geo_table_2d_path $TL \
           ${RELW:+--relational_weight $RELW} --mu_mode learned --mu_scope ${MUSCOPE:-global_then_segment_aniso} --mu_lr 5e-2 ${MUSMOOTH:+--mu_smooth_weight $MUSMOOTH} --mu_fit_space abs "${NB[@]}" --mu_switch_step 150 --num_iters ${NITER:-149} \
           ${SELFDISP:+--self_disp_weight $SELFDISP} ${DROPC:+--drop_centers $DROPC} --cyc_weight 1.676e-05 --cyc_v2 --cyc_temperature 0.05 --cyc_return_all_pixels --cyc_return_stride 3 \
