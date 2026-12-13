@@ -1279,6 +1279,22 @@ def train(args):
                                                                           [round(x, 3) for x in mu_aniso[0].tolist()]))
                     print('  step %d: SWITCH global -> near ring (%d neighbours), near ellipses init = global %s'
                           % (step, _K, [round(x, 3) for x in mu_aniso[0].tolist()]))
+                    if args.gn_near_one_center is not None:
+                        # --gn_near_one_center i (Tal, 2026-12-13, horse 107510): the global stage trained with every centre, the near
+                        # stage with ONE: every centre slot becomes centre i (its pixel, its 2D-table row, its near-ring pool), so all
+                        # num_centers x k near pairs of a step are draws from centre i's ring.
+                        _i = args.gn_near_one_center
+                        coords = coords[_i:_i + 1].repeat(num_centers, 1)
+                        geo_table_2d = geo_table_2d[_i:_i + 1].expand(num_centers, -1)
+                        geo_table_2d_center_rows = geo_table_2d
+                        for _a in ('order', 'count', 'offset', 'src_band'):
+                            setattr(band_idx, _a, getattr(band_idx, _a)[_i:_i + 1].expand(num_centers, -1).contiguous())
+                        if center_geo_dist is not None:
+                            center_geo_dist = torch.zeros_like(center_geo_dist)
+                        if cyc_center_to_all is not None:
+                            cyc_center_to_all = cyc_center_to_all[_i:_i + 1].expand(num_centers, -1)
+                        print('  --gn_near_one_center %d: near stage uses ONE centre %s for all %d slots'
+                              % (_i, coords[0].tolist(), num_centers))
             gn_nk = _K - gn_gk
             _parts = []
             if gn_gk:
@@ -2335,6 +2351,8 @@ if __name__ == '__main__':
                              'correctly. See modules/vertex_balance_loss.py\'s CONCLUSION note.')
     parser.add_argument('--flip_features_path', type=str, default=None,
                         help='pixel features of the image flipped left-right (same extractor), for --flip_weight')
+    parser.add_argument('--gn_near_one_center', type=int, default=None,
+                        help='(2026-12-12) seq: from --gn_switch_step on, every centre slot = this centre index (global stage keeps all)')
     parser.add_argument('--self_disp_weight', type=float, default=0.0,
                         help='(2026-12-12) weight of each sampled pixel\'s own soft-map spread on the template, sum_ab w_a w_b G[v_a, v_b] '
                              '/ diameter -- --geodesic only; 0 = off (byte-identical runs)')
