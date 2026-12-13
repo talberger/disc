@@ -114,6 +114,10 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   / miss px and were dropped. Ring at 125: 10% far (c3l2 42%); at 750: 2.3% far (2.0%), 11 of the 23 edge px still far (23); GT 72/8/7
   (c3l2 75/4/18). In EVERY run the residual far px are ONLY edge px (non-edge ring px 0-0.4% far). Fig trace10_edges2_125.png.
   (first attempt 'edges' started without the mask -- upload failed; killed my own PIDs, re-ran as edges2 with set -e around the mask step)
+  Dilated edge masks (edd1 = +1 px, 3708 px 9.8%, 476/2048 centres dropped; edd2 = +2 px, 5396 px 14.3%, 568 dropped): MUCH WORSE --
+  480 / 473 far ring px (c3l2 23), the whole ring part below the boot goes elsewhere (edd2: the other hind leg's thigh), GT 126/8/44 and
+  125/9/2. Likely: the leg is narrow in the image, so dilated 'edges' cover most of it below the boot and remove its centres.
+  Fig lvis107510_blue_far_compare_dil.png (fig_far_compare_dil.py). -> do not drop more pixels this way.
   Obsidian split (Tal): 'Experiments/2026-12-12 Horses 84341 and 107510' + 'Experiments/2026-12-12 Template deformation to lift'.
   Obsidian: Experiments/2026-12-12 Horses 84341 and 107510, template deformation.
 - NEW DIRECTION (Tal, from Rotem / Itai): deform the canonical template onto the lift, ray-cast pixels onto the deformed template = a template vertex
