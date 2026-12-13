@@ -101,7 +101,10 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   g2/g3 were found Stopped 20:37 UTC (not by me; runs had finished 18:35/18:38).
   NEW --gn_near_one_center (GNONE=<i>): seq near stage with centre i in all slots, global stage keeps all. gn650 (= c3l2 + GNONE=650):
   maps identical to c3l2 up to step 125 (sanity; ring 42% far at 125); after near: 9 vertices, 0% far (c3l2 38, 2%), no hoof candidates
-  (lvis107510_trace10_gn650.png) -> the hoof pull is made in the NEAR stage by OTHER centres, not inherited from the global stage.
+  (lvis107510_trace10_gn650.png). CORRECTION: the 'step 150' checkpoint is saved AFTER the first near step (switch at step == 150); the
+  real end of global is step 125 (identical in both runs) and it ALREADY has hoof candidates (orange px 0.43 on the hoof;
+  trace10_{c3l2,gn650}_125.png) -> the hoof pull is made in the GLOBAL stage; near with centre 650 only removes it, near with all
+  centres keeps it (other centres hold it). Every '150 = end of global' label in the blue_* / trace10 figs means global + 1 near step.
   Obsidian split (Tal): 'Experiments/2026-12-12 Horses 84341 and 107510' + 'Experiments/2026-12-12 Template deformation to lift'.
   Obsidian: Experiments/2026-12-12 Horses 84341 and 107510, template deformation.
 - NEW DIRECTION (Tal, from Rotem / Itai): deform the canonical template onto the lift, ray-cast pixels onto the deformed template = a template vertex
