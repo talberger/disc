@@ -118,6 +118,13 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   480 / 473 far ring px (c3l2 23), the whole ring part below the boot goes elsewhere (edd2: the other hind leg's thigh), GT 126/8/44 and
   125/9/2. Likely: the leg is narrow in the image, so dilated 'edges' cover most of it below the boot and remove its centres.
   Fig lvis107510_blue_far_compare_dil.png (fig_far_compare_dil.py). -> do not drop more pixels this way.
+  All arms, far ring px of 1151 (fig_far_arms.py -> blue_far_arms_1/2.png): zs 119, main 253, global 422, joint learned 244, joint circle x1 112,
+  /2 41, /3 3 (best), seq /3 23. Back-view 'close' red points can be deep inside (side view, far_views_dil.png).
+  WHY the learned near ellipse is big (j18old: major median 2.96 = 11x the /3 circle 0.27; biggest on legs / tail / edges; mu_learned_vs_x3.png):
+  loss = Huber(d3D/s, d2D); the far px pull the best s up (zs map: s* 2.78, 1.42 without them); mu_lr 5e-2 vs LoRA 1e-3 -> s ~3 in ~50
+  steps, then the ring loss is already near its minimum (s_loss.png). Tries: training TEMP=0.005 / 0.002 (new TEMP=) -> far 22 / 68 (c3l2 23),
+  no help. NEW --gn_near_mu_lr_mult (GNMULR=): joint, near step x0.1 -> far 111, near major 1.36; x0.02 -> far 75, major 1.08 (GT 87/5.5/2.3);
+  the ellipse no longer grows but does not go down to 0.27 either (blue_far_nearlr.png).
   Obsidian split (Tal): 'Experiments/2026-12-12 Horses 84341 and 107510' + 'Experiments/2026-12-12 Template deformation to lift'.
   Obsidian: Experiments/2026-12-12 Horses 84341 and 107510, template deformation.
 - NEW DIRECTION (Tal, from Rotem / Itai): deform the canonical template onto the lift, ray-cast pixels onto the deformed template = a template vertex
