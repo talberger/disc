@@ -613,6 +613,13 @@ def train(args):
                                  candidate_coords if args.resample_centers else coords,
                                  args.num_center_pixels, args.seed,
                                  pool_mode=args.resample_centers)
+        if args.drop_centers:
+            # --drop_centers i,j,... (Tal, 2026-12-13, horse 107510): switch these table centres off for the whole run (both stages)
+            _drop = torch.tensor([int(x) for x in args.drop_centers.split(',')])
+            _keep = torch.ones(num_centers, dtype=torch.bool); _keep[_drop] = False
+            coords, segment_ids, geo_table_2d = coords[_keep], segment_ids[_keep], geo_table_2d[_keep]
+            num_centers = coords.shape[0]
+            print('  --drop_centers: %d centres switched off -> %d centres' % (len(_drop), num_centers))
         check_geo_table_3d_matches_mesh(geo_table_3d, args.geo_table_3d_path, args.obj_path,
                                         mesh.vertices.shape[0])
         table_3d_obj = torch.load(args.geo_table_3d_path, map_location='cpu').get('obj_path')
@@ -2351,6 +2358,8 @@ if __name__ == '__main__':
                              'correctly. See modules/vertex_balance_loss.py\'s CONCLUSION note.')
     parser.add_argument('--flip_features_path', type=str, default=None,
                         help='pixel features of the image flipped left-right (same extractor), for --flip_weight')
+    parser.add_argument('--drop_centers', type=str, default=None,
+                        help='(2026-12-13) comma list of table centre indices switched off for the whole run (needs --geodesic)')
     parser.add_argument('--gn_near_one_center', type=int, default=None,
                         help='(2026-12-12) seq: from --gn_switch_step on, every centre slot = this centre index (global stage keeps all)')
     parser.add_argument('--self_disp_weight', type=float, default=0.0,
