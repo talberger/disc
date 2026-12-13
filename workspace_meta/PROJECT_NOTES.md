@@ -110,6 +110,10 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   far, hoof candidates stay; trace10_drop7_125.png). Tal's insight CONFIRMED: all 23 far px are on lift DEPTH EDGES (jump to the right
   neighbour ~0.18, ring median 0.004; only 4% of other ring px), between the leg and the tail behind it (lvis107510_far_edges.png,
   fig_edges.py). Next idea: drop depth-edge px (jump > 0.03, ~5% of the mask) via --drop_pixels_mask_path.
+  edges2 run (DROPMISS=1, the run's _miss mask = miss OR depth edges; 418 -> 2163 px): 324 of 2048 fps centres (16%) sit on depth edges
+  / miss px and were dropped. Ring at 125: 10% far (c3l2 42%); at 750: 2.3% far (2.0%), 11 of the 23 edge px still far (23); GT 72/8/7
+  (c3l2 75/4/18). In EVERY run the residual far px are ONLY edge px (non-edge ring px 0-0.4% far). Fig trace10_edges2_125.png.
+  (first attempt 'edges' started without the mask -- upload failed; killed my own PIDs, re-ran as edges2 with set -e around the mask step)
   Obsidian split (Tal): 'Experiments/2026-12-12 Horses 84341 and 107510' + 'Experiments/2026-12-12 Template deformation to lift'.
   Obsidian: Experiments/2026-12-12 Horses 84341 and 107510, template deformation.
 - NEW DIRECTION (Tal, from Rotem / Itai): deform the canonical template onto the lift, ray-cast pixels onto the deformed template = a template vertex
