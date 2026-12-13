@@ -69,6 +69,7 @@ from modules.feature_rkd_loss import (rkd_feat_angle3_loss, rkd_feat_dist_loss,
                                       rkd_feat_angle2_loss, hard_feature,
                                       measure_feature_mu_references, soft_feature,
                                       xseg_feat_loss, XSEG_FEAT_MODES)
+from modules.relational_loss import expected_geodesic_distance_3d
 from modules.relational_loss import (build_segment_index, relational_loss, rkd_spatial_dist_loss,
                                      sample_in_segment_neighbors, sample_out_segment_neighbors,
                                      rkd_spatial_angle3_loss, DistanceBandIndex, sample_distance_band_neighbors,
@@ -1391,6 +1392,18 @@ def train(args):
                         mu_fit_space=args.mu_fit_space, return_mu_scale=True, huber_delta=args.huber_delta)
                     gn_terms[_name] = _l.item()
                     _ls.append(_l * (args.gn_near_weight if _name == 'near' else 1.0)); _sc.append(_s)
+                    if _name == 'near' and args.near_hinge_weight > 0:
+                        # --near_hinge_weight (Tal, 2026-12-13, horse 107510): a near neighbour must land within tau of its centre on the
+                        # template (tau = the near-ring edge as a fraction of the lift diameter, applied to the template diameter); only the
+                        # excess is penalised, squared, and no ellipse divides it -- a learned near ellipse cannot absorb it
+                        _d3 = expected_geodesic_distance_3d(center_topk_idx, center_weights, sp_topk_idx[:, _sl], sp_weights[:, _sl],
+                                                            geo_table_3d) / mu_3D_reference
+                        _tau = args.near_hinge_tau if args.near_hinge_tau is not None else band_idx.thresholds[0] / mu_2D_reference
+                        _h = torch.relu(_d3 - _tau).pow(2).mean()
+                        _ls.append(args.near_hinge_weight * _h); gn_terms['hinge'] = _h.item()
+                        if step == 1 or step % 25 == 0:
+                            print('    near hinge: tau %.4f, %.2f%% of near pairs beyond it, hinge %.6f (weighted %.6f, near huber %.6f)'
+                                  % (_tau, 100 * (_d3 > _tau).float().mean().item(), _h.item(), args.near_hinge_weight * _h.item(), _l.item()))
                 _rl = (sum(_ls), _m2, _m3, torch.cat(_sc, dim=1))
             else:
               _rl = rkd_spatial_dist_loss(
@@ -2365,6 +2378,10 @@ if __name__ == '__main__':
                              'correctly. See modules/vertex_balance_loss.py\'s CONCLUSION note.')
     parser.add_argument('--flip_features_path', type=str, default=None,
                         help='pixel features of the image flipped left-right (same extractor), for --flip_weight')
+    parser.add_argument('--near_hinge_weight', type=float, default=0.0,
+                        help='(2026-12-13) global_near_aniso: weight of relu(d3D/diam - tau)^2 on the near pairs (0 = off)')
+    parser.add_argument('--near_hinge_tau', type=float, default=None,
+                        help='template-distance limit (fraction of the template diameter); default = near-ring edge / lift diameter')
     parser.add_argument('--gn_near_mu_lr_mult', type=float, default=1.0,
                         help='(2026-12-13) global_near_aniso: the near ellipses step k x the --mu_lr Adam step (global ellipse unchanged)')
     parser.add_argument('--drop_centers', type=str, default=None,
