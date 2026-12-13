@@ -28,6 +28,7 @@
 # 2026-11-22: BPALPHA (default: the first XALPHA, else 0.5) = the read-time alpha of the back-projection; the main recipe reads at 1 (BPALPHA=1 XALPHA="1").
 # 2026-11-24: DROPMISS=1 = the lift's mask pixels with no surface point ("red") are never a center, a neighbour or a cycle
 #   return pixel (train_relational_loss.py --drop_pixels_mask_path; same centers and table otherwise). Tal, horse 170401.
+# 2026-12-13 (107510): GNMULR=<k> = near ellipses step k x the mu Adam step (phase2 --gn_near_mu_lr_mult).
 # 2026-12-13 (107510): TEMP=<T> = training softmax temperature (default 0.01; eval keeps 0.01).
 # 2026-12-13 (107510): DROPC=i,j,.. = phase2 --drop_centers (table centres switched off).
 # 2026-12-12 (107510): SELFDISP=<w> = phase2 --self_disp_weight (each pixel's own top-K spread on the template).
@@ -149,7 +150,7 @@ for i in ${IDS:?}; do
           --width 2304 --n_classes 2304 --geodesic --temperature ${TEMP:-0.01} --train_seed 0 --seed ${SEED:-0} --geo_diag_2d $DL \
           --geo_table_3d_path $GEO3D --geo_table_2d_path $TL \
           ${RELW:+--relational_weight $RELW} --mu_mode learned --mu_scope ${MUSCOPE:-global_then_segment_aniso} --mu_lr 5e-2 ${MUSMOOTH:+--mu_smooth_weight $MUSMOOTH} --mu_fit_space abs "${NB[@]}" --mu_switch_step 150 --num_iters ${NITER:-149} \
-          ${SELFDISP:+--self_disp_weight $SELFDISP} ${DROPC:+--drop_centers $DROPC} --cyc_weight 1.676e-05 --cyc_v2 --cyc_temperature 0.05 --cyc_return_all_pixels --cyc_return_stride 3 \
+          ${SELFDISP:+--self_disp_weight $SELFDISP} ${DROPC:+--drop_centers $DROPC} ${GNMULR:+--gn_near_mu_lr_mult $GNMULR} --cyc_weight 1.676e-05 --cyc_v2 --cyc_temperature 0.05 --cyc_return_all_pixels --cyc_return_stride 3 \
           --lora_w_rank $LORA_RANK --lora_w_train_alpha $LORA_TALPHA --lora_w_l2 $LORA_L2 --lora_w_layers all --lora_w_lr 1e-3 ${AMODAL[@]+"${AMODAL[@]}"} $([ -n "${KEEPSTEPS:-}" ] && echo --checkpoint_every $KEEPSTEPS || echo --no_step_checkpoints) ${FLIP[@]+"${FLIP[@]}"} ${DROP[@]+"${DROP[@]}"} ${CT[@]+"${CT[@]}"} --out_dir $P2 > $P2.train.log 2>&1
       python analysis/export_pred_f_lora_alpha.py --obj_path $OBJ --name $NAME --phase1_checkpoint $P1/encoder_checkpoint.pth \
           --lora_checkpoint $P2/encoder_checkpoint.pth --alphas $ALPHAS --out_dir $P2/alpha > /dev/null

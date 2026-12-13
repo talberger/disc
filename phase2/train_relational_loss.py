@@ -1773,7 +1773,14 @@ def train(args):
             print('step    1  total grad norm %.4e  peak GPU mem %.2f GB'
                   % (grad_norm, torch.cuda.max_memory_allocated() / 1e9 if torch.cuda.is_available() else 0.0))
 
+        _mu_prev = (mu_aniso[1:].detach().clone() if (args.gn_near_mu_lr_mult != 1.0 and mu_aniso is not None
+                                                      and args.mu_scope == 'global_near_aniso') else None)
         optimizer.step()
+        if _mu_prev is not None:
+            # --gn_near_mu_lr_mult k (Tal, 2026-12-13, horse 107510): the per-centre NEAR ellipses move k x the Adam step (the global row
+            # keeps --mu_lr). Adam is invariant to a gradient scale, so the step itself is scaled: new = prev + k (adam - prev).
+            with torch.no_grad():
+                mu_aniso[1:] = _mu_prev + args.gn_near_mu_lr_mult * (mu_aniso[1:] - _mu_prev)
         losses.append(loss.item())
 
         if step % args.checkpoint_every == 0 or step == args.num_iters:
@@ -2358,6 +2365,8 @@ if __name__ == '__main__':
                              'correctly. See modules/vertex_balance_loss.py\'s CONCLUSION note.')
     parser.add_argument('--flip_features_path', type=str, default=None,
                         help='pixel features of the image flipped left-right (same extractor), for --flip_weight')
+    parser.add_argument('--gn_near_mu_lr_mult', type=float, default=1.0,
+                        help='(2026-12-13) global_near_aniso: the near ellipses step k x the --mu_lr Adam step (global ellipse unchanged)')
     parser.add_argument('--drop_centers', type=str, default=None,
                         help='(2026-12-13) comma list of table centre indices switched off for the whole run (needs --geodesic)')
     parser.add_argument('--gn_near_one_center', type=int, default=None,
