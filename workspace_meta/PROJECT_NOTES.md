@@ -105,6 +105,11 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   real end of global is step 125 (identical in both runs) and it ALREADY has hoof candidates (orange px 0.43 on the hoof;
   trace10_{c3l2,gn650}_125.png) -> the hoof pull is made in the GLOBAL stage; near with centre 650 only removes it, near with all
   centres keeps it (other centres hold it). Every '150 = end of global' label in the blue_* / trace10 figs means global + 1 near step.
+  Culprits (ringof.py / fig_culprits.py): 132 centres hold the far px in their ring; 7 map > 0.1 from the blue mapping at 750
+  (85,98,151,638,1388,1722,1896; c151 / c1896 sit ON the far lines). NEW --drop_centers (DROPC=): drop7 run -> barely helps (16/23 still
+  far, hoof candidates stay; trace10_drop7_125.png). Tal's insight CONFIRMED: all 23 far px are on lift DEPTH EDGES (jump to the right
+  neighbour ~0.18, ring median 0.004; only 4% of other ring px), between the leg and the tail behind it (lvis107510_far_edges.png,
+  fig_edges.py). Next idea: drop depth-edge px (jump > 0.03, ~5% of the mask) via --drop_pixels_mask_path.
   Obsidian split (Tal): 'Experiments/2026-12-12 Horses 84341 and 107510' + 'Experiments/2026-12-12 Template deformation to lift'.
   Obsidian: Experiments/2026-12-12 Horses 84341 and 107510, template deformation.
 - NEW DIRECTION (Tal, from Rotem / Itai): deform the canonical template onto the lift, ray-cast pixels onto the deformed template = a template vertex
