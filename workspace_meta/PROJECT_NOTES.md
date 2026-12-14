@@ -80,7 +80,11 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   fullcap/list.txt (claim/done queue). /workspace is FULL (1.6G) -> outputs in /data500/fullcap_out, symlinked as <LROOT>/lvis<i>/stage1_cap5*.
   28 workers = 2/GPU on g1 g2 g4 tr1b-d (1 GPU) + tr4a tr4b (4 GPU); g3 tr1a tr4c tr4d were Pending -> suspended. ~10 min/instance/worker.
 - Run:ai login: plain `runai login` (browser SSO, no code).
-- NEXT: aggregate (like agg.py) cap5J / cap5G vs SHIC / SynergyAmodal / gnsT05, backproj figures; suspend workloads when done.
+- DONE 04:42 (12-14), all 1129. Instance-weighted, 1113 with every arm (agg /workspace/newm/final_cap.py -> fullcap_agg.json):
+  SHIC 25.67 | zs 28.88 | SynergyAmodal 25.81 | gnsT05 24.71 | gnsA05 24.90 | cap5J 25.06 | cap5G 25.13.
+  bear 32.98/39.07/34.18/33.03/33.59/32.44/32.46, horse 23.20/26.96/24.13/23.21/23.08/23.52/23.55, elephant 26.01/28.05/25.21/23.98/24.34/24.58/24.71.
+  Beats SHIC: cap5J 540, gnsT05 537, synfull 503. cap5J vs gnsT05 per instance: better 590 / worse 503 (wins more often, loses bigger).
+  -> ring cap helps bears only; horses/elephants worse than seq 5%. Near adds ~0.07. Workloads suspended.
 
 ## 2026-12-11 (MAC + Run:ai) — 107510 ON THE OLD LIFT + TEMPLATE -> LIFT DEFORMATION (new direction)
 - 84341 closed (see 12-08 entry). 107510 had the same trap: main (17/3/7) ran on the 11-23 lift (table diag 1.617), the 12-08 seq/ellipse study on
