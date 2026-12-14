@@ -89,6 +89,8 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   Biggest losses vs seq are whole-map confusions (elephant 69753 3.7 -> 49.9, horse 176531 5.8 -> 51.5), not local.
 - NEARDIAM=1 (--band_diam_frac, 7f8534c): ring edge = 5% of lift diameter (tau = 0.05) instead of the 5% quantile (107510 amsyn:
   edge 0.07 vs 0.10, ring 884 vs 1521 px/centre). stage1_cap5D vs cap5J: 107510 35.7/35.8, 176531 52.2/51.5, 69753 49.1/49.9 -> no difference.
+  +10 random (4 bear, 3 horse, 3 elephant; pod /workspace/newm/pick10.py, res13.py): cap5D better/equal in 9/10, mean 20.9 vs cap5J 22.0
+  (seq 24.6); bear 14975 14.1 -> 9.9. DECISION (Tal 12-14): full run with NEARDIAM tonight. Obsidian: Experiments/2026-12-13 Ring cap.
 
 ## 2026-12-11 (MAC + Run:ai) — 107510 ON THE OLD LIFT + TEMPLATE -> LIFT DEFORMATION (new direction)
 - 84341 closed (see 12-08 entry). 107510 had the same trap: main (17/3/7) ran on the 11-23 lift (table diag 1.617), the 12-08 seq/ellipse study on
