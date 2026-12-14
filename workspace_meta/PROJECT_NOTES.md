@@ -85,6 +85,10 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   bear 32.98/39.07/34.18/33.03/33.59/32.44/32.46, horse 23.20/26.96/24.13/23.21/23.08/23.52/23.55, elephant 26.01/28.05/25.21/23.98/24.34/24.58/24.71.
   Beats SHIC: cap5J 540, gnsT05 537, synfull 503. cap5J vs gnsT05 per instance: better 590 / worse 503 (wins more often, loses bigger).
   -> ring cap helps bears only; horses/elephants worse than seq 5%. Near adds ~0.07. Workloads suspended.
+- 12-14 worst-10 viewer (vs SHIC / SynergyAmodal / seq 5% / overall): https://claude.ai/artifact/Wk9SbkbhaVdB1YyoDYRu3y (near/full/w10cap/make.py).
+  Biggest losses vs seq are whole-map confusions (elephant 69753 3.7 -> 49.9, horse 176531 5.8 -> 51.5), not local.
+- NEARDIAM=1 (--band_diam_frac, 7f8534c): ring edge = 5% of lift diameter (tau = 0.05) instead of the 5% quantile (107510 amsyn:
+  edge 0.07 vs 0.10, ring 884 vs 1521 px/centre). stage1_cap5D vs cap5J: 107510 35.7/35.8, 176531 52.2/51.5, 69753 49.1/49.9 -> no difference.
 
 ## 2026-12-11 (MAC + Run:ai) — 107510 ON THE OLD LIFT + TEMPLATE -> LIFT DEFORMATION (new direction)
 - 84341 closed (see 12-08 entry). 107510 had the same trap: main (17/3/7) ran on the 11-23 lift (table diag 1.617), the 12-08 seq/ellipse study on
