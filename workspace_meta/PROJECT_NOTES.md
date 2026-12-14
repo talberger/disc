@@ -69,7 +69,7 @@ Result: **405 KB -> 132 KB (-67%)**. What changed, and the rule used:
 Advisor: Itai Lang. Baseline: BSB (`threedle/bsb`), which we are extending.
 Goal (long-term): dense correspondence between an image and a 3D object.
 
-## 2026-12-13 (MAC driving Run:ai) — RING CAP on 107510 + FULL RUN ring cap 5 (Obsidian `Experiments/2026-12-12 Horses 84341 and 107510`)
+## 2026-12-13 (MAC driving Run:ai) — RING CAP on 107510 + FULL RUN ring cap 5 (Obsidian `Experiments/2026-12-12 Near ring stretched pixels`)
 - Ring cap (`--near_hinge_weight` / HINGE=): relu(d3D/diam - tau)^2 on near pairs, tau = near edge / lift diameter (0.064). 107510 old lift,
   far ring px of the blue pixel (of 1151) / GT err 1/2/3: joint learned 244 25/4/4 | cap 1 66 94/5/2 | cap 3 5 78/9/22 | cap 5 5 73/9/22 |
   cap 10 0 75/9/23 | cap 30 2 76/9/24 | global + cap 10 (GNW=0, no near) 0 75/9/23 (97% same px as joint) | global + cap 1 40 87/5/7.
@@ -91,6 +91,7 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   edge 0.07 vs 0.10, ring 884 vs 1521 px/centre). stage1_cap5D vs cap5J: 107510 35.7/35.8, 176531 52.2/51.5, 69753 49.1/49.9 -> no difference.
   +10 random (4 bear, 3 horse, 3 elephant; pod /workspace/newm/pick10.py, res13.py): cap5D better/equal in 9/10, mean 20.9 vs cap5J 22.0
   (seq 24.6); bear 14975 14.1 -> 9.9. DECISION (Tal 12-14): full run with NEARDIAM tonight. Obsidian: Experiments/2026-12-13 Ring cap.
+  OBSIDIAN NAMING (Tal 12-14): note titles name the experiment/idea, never an instance number (Tal does not remember ids).
 
 ## 2026-12-11 (MAC + Run:ai) — 107510 ON THE OLD LIFT + TEMPLATE -> LIFT DEFORMATION (new direction)
 - 84341 closed (see 12-08 entry). 107510 had the same trap: main (17/3/7) ran on the 11-23 lift (table diag 1.617), the 12-08 seq/ellipse study on
@@ -148,8 +149,8 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   steps, then the ring loss is already near its minimum (s_loss.png). Tries: training TEMP=0.005 / 0.002 (new TEMP=) -> far 22 / 68 (c3l2 23),
   no help. NEW --gn_near_mu_lr_mult (GNMULR=): joint, near step x0.1 -> far 111, near major 1.36; x0.02 -> far 75, major 1.08 (GT 87/5.5/2.3);
   the ellipse no longer grows but does not go down to 0.27 either (blue_far_nearlr.png).
-  Obsidian split (Tal): 'Experiments/2026-12-12 Horses 84341 and 107510' + 'Experiments/2026-12-12 Template deformation to lift'.
-  Obsidian: Experiments/2026-12-12 Horses 84341 and 107510, template deformation.
+  Obsidian split (Tal): 'Experiments/2026-12-12 Near ring stretched pixels' + 'Experiments/2026-12-12 Template deformation to lift'.
+  Obsidian: Experiments/2026-12-12 Near ring stretched pixels, template deformation.
 - NEW DIRECTION (Tal, from Rotem / Itai): deform the canonical template onto the lift, ray-cast pixels onto the deformed template = a template vertex
   per pixel with no training. Code: analysis/deform_template_to_lift.py, using SemGeo-Gen's own CPA code (github BGU-CS-VIL/SemGeo-Gen @c489a0f,
   cloned to ~/Projects/ext/SemGeo-Gen). GTM (generate-track-match.github.io) has no code yet ("coming soon"). Alignment: scan (2000 rotations +
@@ -164,7 +165,7 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   107510 scan g10 0.805 32/5/17 | scan g15 0.861 23/5/16 | zs g10 0.825 80/8/33 | zs g15 0.857 47/8/23
   -> IoU rises with the grid (0.75-0.83 at 6^3 -> 0.86-0.87 at 15^3); 107510 scan g15 23/5/16 beats SHIC 80/8/22, still behind main 17/3/7.
 
-## 2026-12-08 (MAC driving Run:ai tr1a) — SEQ FAILURE STUDY: HORSE 107510 (done) + 84341 (started) (Obsidian `Experiments/2026-12-08 Horse 107510 point 3`)
+## 2026-12-08 (MAC driving Run:ai tr1a) — SEQ FAILURE STUDY: HORSE 107510 (done) + 84341 (started) (Obsidian `Experiments/2026-12-08 Learned vs fixed near ellipse`)
 - **ITAI TASK (Slack, Tal 12-08): who cites SHIC (arXiv 2407.18907), did they compare with it, what SHIC number they report, what they get. Update Itai.**
   (Tal sends it himself; never send to Itai.)
 - 107510 point 3 (main 7 -> seq 89): the pixel sits on the leg/tail depth edge of the lift, so its near ring is the tail; the per-centre learned
