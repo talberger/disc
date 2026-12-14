@@ -109,7 +109,7 @@ for i in ${IDS:?}; do
   if [ -n "${GN:-}" ]; then
     GK=18; [ "$GN" = joint ] && GK=$(( ${GNJG:-9} + ${GNJN:-9} ))   # total neighbours per centre = global + near
     NB=(--num_neighbors_in_segment $GK --num_neighbors_out_segment 0 --switch_nin $GK --switch_nout 0 \
-        --neighbor_sampling distance_bands --band_k 18 --near_only --band_quantiles ${NEAR:?GN needs NEAR} --gn_near_weight ${GNW:-1})
+        --neighbor_sampling distance_bands --band_k 18 --near_only --band_quantiles ${NEAR:?GN needs NEAR} --gn_near_weight ${GNW:-1} ${NEARDIAM:+--band_diam_frac})   # NEARDIAM=1 (2026-12-14): ring edge = NEAR x lift diameter
     MUSCOPE=global_near_aniso
     # GNSW = first near step (default 150), GNITER = total steps (default 298): e.g. GNSW=101 GNITER=200 = 100 global + 100 near
     # GNSHRINK=<q> (2026-12-07): the near ring shrinks from 100% to quantile q over the near steps. GNSEQG=<k> (2026-12-07): k global neighbours kept in the near stage of seq; GNNEARL2=<w>: the L2 weight of the near stage. GNMUFIX=1 (2026-12-08): near ellipses frozen at the global one; GNMU=learned|frozen|circle|shared, GNMUMULT=<k>, GNMUPULL=<w>

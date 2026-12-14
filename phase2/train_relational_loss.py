@@ -728,7 +728,10 @@ def train(args):
                              % (num_neighbors, _nb, args.band_k))
         _pix = torch.from_numpy(np.argwhere(geodesic_safe_mask)).long()
         band_idx = DistanceBandIndex(geo_table_2d, coords, _pix, torch.as_tensor(pixel_to_node), quantiles=args.band_quantiles,
-                                     seed=args.train_seed)
+                                     seed=args.train_seed,
+                                     edges=[q * geo_diag_2d for q in args.band_quantiles] if args.band_diam_frac else None)
+        if args.band_diam_frac:   # Tal 2026-12-14: ring edge = q x lift diameter (so the ring cap's tau = q exactly)
+            print('  BAND EDGES = %s x lift diameter %.4f' % (args.band_quantiles, geo_diag_2d))
         shrink_idx = None
         if args.gn_shrink_to is not None:   # Tal 2026-12-07: the near stage's ring shrinks from --gn_shrink_from to --gn_shrink_to
             if args.mu_scope != 'global_near_aniso' or args.gn_switch_step is None:
@@ -2136,6 +2139,9 @@ if __name__ == '__main__':
                              'nearest centres c\' (same band b; p = the 3 ellipse params) -- distance-band stage C (Tal, 2026-11-29)')
     parser.add_argument('--mu_smooth_k', type=int, default=8)
     parser.add_argument('--band_quantiles', type=float, nargs='+', default=[1 / 3, 2 / 3])
+    parser.add_argument('--band_diam_frac', action='store_true',
+                        help='Tal 2026-12-14: --band_quantiles are fractions of the 2D (lift) geodesic diameter, not quantiles of the '
+                             'centre->pixel distances (NEARDIAM=1)')
     parser.add_argument('--out_segment_max_retries', type=int, default=10,
                         help='vectorized rejection-sampling rounds for out-of-segment '
                              'draws that land back in the center\'s own segment')

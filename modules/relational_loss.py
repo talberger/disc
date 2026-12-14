@@ -800,7 +800,8 @@ class DistanceBandIndex:
       pix         int64 [N, 2]  candidate pixel coords (the geodesic-safe mask)
     The centre's own pixel is excluded."""
 
-    def __init__(self, center_rows, coords, pix, pixel_to_node, quantiles=(1 / 3, 2 / 3), seed=0):
+    def __init__(self, center_rows, coords, pix, pixel_to_node, quantiles=(1 / 3, 2 / 3), seed=0, edges=None):
+        # edges (Tal, 2026-12-14): fixed band edges in table units (e.g. 5% of the lift diameter) instead of quantiles
         pix_nodes = pixel_to_node[pix[:, 0], pix[:, 1]].long()
         D = center_rows[:, pix_nodes].float()                                   # [n, N]
         own = pixel_to_node[coords[:, 0], coords[:, 1]].long()
@@ -808,7 +809,8 @@ class DistanceBandIndex:
         g = torch.Generator().manual_seed(seed)
         flat = D[~is_self]
         sub = flat[torch.randint(len(flat), (min(len(flat), 4_000_000),), generator=g)]
-        self.thresholds = [float(x) for x in torch.quantile(sub.double(), torch.tensor(list(quantiles), dtype=torch.float64))]
+        self.thresholds = ([float(x) for x in edges] if edges is not None else
+                           [float(x) for x in torch.quantile(sub.double(), torch.tensor(list(quantiles), dtype=torch.float64))])
         band = torch.zeros(D.shape, dtype=torch.int8)
         for t in self.thresholds:
             band += (D >= t).to(torch.int8)
