@@ -69,6 +69,26 @@ Result: **405 KB -> 132 KB (-67%)**. What changed, and the rule used:
 Advisor: Itai Lang. Baseline: BSB (`threedle/bsb`), which we are extending.
 Goal (long-term): dense correspondence between an image and a 3D object.
 
+## 2026-12-14/15 night (MAC driving Run:ai) — REDO ON THE PIX2GESTALT LIFT (no text): ring cap simple full run + deformation on 111
+- Tal 12-14: the 12-13 full ring-cap run, the NEARDIAM 13-instance test and the 12-14 deformation all used the amsyn lift (SynergyAmodal WITH
+  text, 12-01) -> INVALID (no-text rule). Main recipe = pix2gestalt lift (`amodal`, 1129). seq 5% on pix2gestalt already existed (12-06/07,
+  stage1_gnsT05p / stage1_gnsA05p, arm lifted_amodal_a1), not re-run.
+- Ring cap simple (NEARDIAM=1, tau 0.05, HINGE=5, joint 18+18 fps) -> stage1_cap5Dp, pod /workspace/newm/capp.sh (queue capp/), outputs
+  /data500/fullcap_out. 7 GPUs (g1-g4, tr1b-d); tr1a tr4a-d stayed Pending at every try -> suspended. 23:15 -> ~07:45, all 1129.
+  2 small lifts had fewer fps candidates than 2048 (horse 181057 = 1454, elephant 122875 = 1753): re-run with FPSN=<n> (only deviation).
+  Aggregate /workspace/newm/aggp.py -> capp_agg.json. Instance-weighted soft-snap, all 1129:
+  SHIC 25.95 | zs 29.17 | seq gnsT05p 25.38 | gnsA05p 25.57 | cap5Dp 25.41
+  bear 132: 32.95 / 39.22 / 32.72 / 33.43 / **31.79**; horse 458: 23.36 / 26.94 / 23.63 / 24.03 / 23.51;
+  elephant 539: 26.44 / 28.61 / 25.08 / 24.96 / 25.47.
+  Beats SHIC: gnsT05p 543, cap5Dp 532, gnsA05p 518. cap5Dp vs gnsT05p better/worse 599 / 511.
+  -> same picture as on amsyn: ring cap helps bears (-0.9), tie overall, slightly worse on elephants.
+- Deformation (RANSAC/zs align + CPA 10^3, mask = the p2g lift silhouette) on 111 = 11 bad-lift + 100 random (seed 0; /data500/deform/r100.txt,
+  dq.sh, outputs outp/, agg outp_agg.json): SHIC 25.59 | zs 30.93 | seq gnsT05p **24.40** | gnsA05p 25.19 | deform 31.65;
+  deform < seq on 39/111, < SHIC on 41/111; worse than seq in every class (bear 36.6 vs 24.2, horse 31.7 vs 23.0, elephant 30.6 vs 25.7).
+  11 bad-lift on p2g: SHIC 28.6 | zs 38.9 | seq 25.5 | deform 30.7 (deform wins 170401 10.6, 6383 8.5, 7954 9.2).
+  -> as is, deformation does not compete on random instances. 7 pods suspended.
+- NEXT: Tal reviews; Obsidian notes (Ring cap, Template deformation) need the p2g numbers replacing the amsyn ones.
+
 ## 2026-12-13 (MAC driving Run:ai) — RING CAP on 107510 + FULL RUN ring cap 5 (Obsidian `Experiments/2026-12-12 Near ring stretched pixels`)
 - Ring cap (`--near_hinge_weight` / HINGE=): relu(d3D/diam - tau)^2 on near pairs, tau = near edge / lift diameter (0.064). 107510 old lift,
   far ring px of the blue pixel (of 1151) / GT err 1/2/3: joint learned 244 25/4/4 | cap 1 66 94/5/2 | cap 3 5 78/9/22 | cap 5 5 73/9/22 |
