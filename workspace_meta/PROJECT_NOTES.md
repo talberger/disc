@@ -69,6 +69,18 @@ Result: **405 KB -> 132 KB (-67%)**. What changed, and the rule used:
 Advisor: Itai Lang. Baseline: BSB (`threedle/bsb`), which we are extending.
 Goal (long-term): dense correspondence between an image and a 3D object.
 
+## 2026-12-15 (MAC driving Run:ai) — DEFORMATION FULL RUN (1129) + RUNPOD CLOSED
+- Deformation (RANSAC/zs 10^3, pix2gestalt lift, lift-silhouette mask) on all 1129: /data500/deform/dqa.sh (+ dqb.sh pass 2), outputs /data500/deform/outp/d<i>*, agg /data500/deform/outp_agg_all.json (agg_all.py).
+  - all 1129 mean: SHIC 25.95 | zs 29.17 | seq 5% (gnsT05p) 25.38 | deform 30.44. Median: SHIC 16.68 | seq 16.47 | deform 20.37.
+  - bear 45.54 / horse 28.91 / elephant 28.03 (seq 32.72 / 23.63 / 25.08). deform < seq on 474, < SHIC on 458.
+  - oracle min(seq, deform) 21.94 vs oracle min(SHIC, seq) 20.29 -> deformation is not the complementary arm. Verdict: does not compete.
+  - trl1 image has no /usr/local python: used /workspace/envs/pixal3d + sklearn/cloudpickle/narwhals in /data500/deform/pylib_trl (PYTHONPATH); still lacks open3d, so trl1 only made features + pix maps, tr1b/trf1-3 did the deformation.
+- Viewers (artifacts): all 1129 seq 5% vs ring cap https://claude.ai/artifact/5Kh7di97g1LNjz1DkTnFsQ ; deformation 111 https://claude.ai/artifact/3cgTYiYX4YEUKyhGmJqJAk
+- RUNPOD VOLUME DELETED by Tal. Copied to the Mac first (verified 0 files left): data/densepose_lvis, experiments/shic_*, demo/shic, guitar models + results
+  (experiments/guitar w/o geodesic tables, demo/guitar w/o features_analyze, data/guitar w/o dinosd_isobbox features), pod code tree + logs/obsidian/paper/decks in data/runpod_ws/.
+  NOT kept (regenerable): envs (miniconda, env_packs), .cache model weights, third-party repos, guitar DINO-SD features + geodesic tables. A new pod needs a full env setup.
+- All tberger3 workloads suspended.
+
 ## 2026-12-14/15 night (MAC driving Run:ai) — REDO ON THE PIX2GESTALT LIFT (no text): ring cap simple full run + deformation on 111
 - Tal 12-14: the 12-13 full ring-cap run, the NEARDIAM 13-instance test and the 12-14 deformation all used the amsyn lift (SynergyAmodal WITH
   text, 12-01) -> INVALID (no-text rule). Main recipe = pix2gestalt lift (`amodal`, 1129). seq 5% on pix2gestalt already existed (12-06/07,
