@@ -1282,6 +1282,38 @@ def train(args):
                             _lm = float(np.log(args.gn_near_mu_mult))
                             mu_aniso[:, 0] -= _lm; mu_aniso[:, 1] -= _lm; mu_aniso[:, 2] /= args.gn_near_mu_mult
                         gn_mu_anchor = mu_aniso[0].detach().clone()
+                        if args.gn_near_mu_conf is not None:
+                            # --gn_near_mu_conf q (Tal, 2026-12-16, horse 107510): each centre's near scale is MEASURED at the switch, not
+                            # learned: over its near-ring px with the top q similarity (current encoder), s_c = median of
+                            # (template geodesic centre->px / mu_3D_ref) / (lift geodesic / mu_2D_ref) -- the s the loss divides by; a
+                            # circle; NaN / 0 / < 3 px -> the global radius; clamped to [global / 8, global * 8]. The pull (if any) then
+                            # pulls each centre to ITS OWN s_c.
+                            _vf = torch.nn.functional.normalize(encoder(vertices).float(), dim=-1)
+                            _P = band_idx.pix; _pf = torch.nn.functional.normalize(index_pixel_features(all_pixel_features, _P).float().to(_vf.device), dim=-1)
+                            _sim = torch.empty(len(_P), device=_vf.device); _vid = torch.empty(len(_P), dtype=torch.long, device=_vf.device)
+                            for _a in range(0, len(_P), 4096):
+                                _x = _pf[_a:_a + 4096] @ _vf.T; _sim[_a:_a + 4096], _vid[_a:_a + 4096] = _x.max(1)
+                            _cpf = torch.nn.functional.normalize(index_pixel_features(all_pixel_features, coords).float().to(_vf.device), dim=-1)
+                            _cv = (_cpf @ _vf.T).argmax(1)
+                            _g = 0.5 * float(mu_aniso[0, 0] + mu_aniso[0, 1]); _gr = float(np.exp(_g))
+                            _p2n = torch.as_tensor(pixel_to_node).long(); _pn = _p2n[_P[:, 0], _P[:, 1]]
+                            _sc = torch.full((num_centers,), _gr); _nfb = 0
+                            for _c in range(num_centers):
+                                _n = int(band_idx.count[_c, 0]); _ix = band_idx.order[_c, int(band_idx.offset[_c, 0]):int(band_idx.offset[_c, 0]) + _n].long()
+                                _x2 = geo_table_2d[_c, _pn[_ix].to(geo_table_2d.device)].float().cpu() / mu_2D_reference
+                                _ok = _x2 > 0; _ix, _x2 = _ix[_ok], _x2[_ok]
+                                _k = max(3, int(np.ceil(len(_ix) * args.gn_near_mu_conf)))
+                                if len(_ix) < 3: _nfb += 1; continue
+                                _t = torch.topk(_sim[_ix.to(_sim.device)], min(_k, len(_ix))).indices.cpu()
+                                _y3 = geo_table_3d[_cv[_c], _vid[_ix[_t].to(_vid.device)]].float().cpu() / mu_3D_reference
+                                _v = float(torch.median(_y3 / _x2[_t]))
+                                if not np.isfinite(_v) or _v <= 0: _nfb += 1; continue
+                                _sc[_c] = min(max(_v, _gr / 8), _gr * 8)
+                            mu_aniso[1:, 0] = _sc.log().to(mu_aniso.device); mu_aniso[1:, 1] = mu_aniso[1:, 0]; mu_aniso[1:, 2] = 0.0
+                            gn_mu_anchor = mu_aniso[1:].detach().clone()
+                            _q = torch.quantile(_sc / _gr, torch.tensor([.05, .25, .5, .75, .95]))
+                            print('  --gn_near_mu_conf %g: near scale per centre MEASURED from top-similarity ring px; / global %.3f: p5-p95 %s; '
+                                  '%d centres fell back to the global' % (args.gn_near_mu_conf, _gr, [round(float(v), 3) for v in _q], _nfb))
                     if args.gn_near_mu in ('frozen', 'circle'):
                         for _pg in optimizer.param_groups:
                             if any(_p is mu_aniso for _p in _pg['params']):
@@ -2133,6 +2165,9 @@ if __name__ == '__main__':
     parser.add_argument('--gn_near_mu_pull', type=float, default=0.0,
                         help='global_near_aniso: weight of mean ||p_c - p_global||^2 pulling each learned near ellipse toward the global one '
                              '(seq: the global at the switch; joint: the live global, detached -- 2026-12-16)')
+    parser.add_argument('--gn_near_mu_conf', type=float, default=None,
+                        help='global_near_aniso seq: at the switch each near ellipse = a circle of the scale MEASURED from its top-q '
+                             'similarity near-ring px (2026-12-16); with --gn_near_mu frozen it stays fixed, else learned + pull to it')
     parser.add_argument('--gn_near_l2', type=float, default=None,
                         help='global_near_aniso with --gn_switch_step: --lora_w_l2 weight after the switch (the pull toward the end '
                              'of the global stage); default = --lora_w_l2')
