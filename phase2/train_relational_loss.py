@@ -1767,8 +1767,12 @@ def train(args):
                     args.k_vertices_per_pixel, center_geo_dist)
             loss = loss + args.cyc_weight * cyc_loss
 
-        if args.gn_near_mu_pull > 0.0 and gn_mu_anchor is not None:   # per-centre near ellipses pulled toward the global one
-            loss = loss + args.gn_near_mu_pull * (mu_aniso[1:] - gn_mu_anchor).pow(2).sum(-1).mean()
+        if args.gn_near_mu_pull > 0.0 and args.mu_scope == 'global_near_aniso':   # per-centre near ellipses pulled toward the global one
+            # seq: the global ellipse frozen at the switch; joint (Tal, 2026-12-16): the LIVE global ellipse, detached (the global term alone
+            # learns it, so the pull cannot drag the global toward the near ellipses)
+            _anc = gn_mu_anchor if gn_mu_anchor is not None else (mu_aniso[0].detach() if args.gn_switch_step is None else None)
+            if _anc is not None:
+                loss = loss + args.gn_near_mu_pull * (mu_aniso[1:] - _anc).pow(2).sum(-1).mean()
         if args.mu_smooth_weight > 0.0:
             # stage C (Tal, 2026-11-29): each centre's band ellipses pulled toward those of its --mu_smooth_k nearest centres
             _P = mu_aniso.view(len(coords), band_idx.n_bands, 3)
@@ -2127,7 +2131,8 @@ if __name__ == '__main__':
     parser.add_argument('--gn_near_mu_mult', type=float, default=1.0,
                         help='global_near_aniso: at the switch every ellipse scale is divided by this (> 1: groups forced more compact)')
     parser.add_argument('--gn_near_mu_pull', type=float, default=0.0,
-                        help='global_near_aniso: weight of mean ||p_c - p_global||^2 pulling each learned near ellipse toward the global one')
+                        help='global_near_aniso: weight of mean ||p_c - p_global||^2 pulling each learned near ellipse toward the global one '
+                             '(seq: the global at the switch; joint: the live global, detached -- 2026-12-16)')
     parser.add_argument('--gn_near_l2', type=float, default=None,
                         help='global_near_aniso with --gn_switch_step: --lora_w_l2 weight after the switch (the pull toward the end '
                              'of the global stage); default = --lora_w_l2')
