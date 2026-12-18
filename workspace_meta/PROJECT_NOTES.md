@@ -69,6 +69,19 @@ Result: **405 KB -> 132 KB (-67%)**. What changed, and the rule used:
 Advisor: Itai Lang. Baseline: BSB (`threedle/bsb`), which we are extending.
 Goal (long-term): dense correspondence between an image and a 3D object.
 
+## 2026-12-16..18 (MAC driving Run:ai) — DEFORMATION ON A HEAD-ONLY LIFT (horse 97063): partial matching
+- 97063: pix2gestalt lift = head only; old deform collapsed the template (RANSAC) and stretched the whole horse on the head (141 vs SHIC 8.6).
+- Pod /data500/deform/deform_part_rc.py (from deform_part.py; NOT in the repo yet, pod tr1b suspended):
+  --partial: core = template vertices the zs map sends 80% of px to; fixed scale (median spread lift/core); RANSAC+ICP rotation only;
+  CPA chamfer on the part only; raycast only on part faces. --part_r margin; --ball (one geodesic ball: weighted medoid of the core,
+  radius = --ball_q quantile of core distances + part_r); --rc part|margin|near|all, --rc_extra (raycast radius beyond the ball).
+- Results (97063, by eye on backproj, Tal: scores not important now): patches -> holes 13%, part not contiguous (islands on leg/belly);
+  raycast all -> body occludes the head (72); ball q0.9 swallows the horse (64); **ball q0.7 best (6.0, closest to SHIC)**;
+  rc_extra 10/20 no change; grid 15 fills the ears partly (holes 8% -> 5%).
+- Mac: data/deform/inv97063/ (rc*97063.npz, fig_*.py, meshes deformed_ball0797063.ply / deformed_g15_97063.ply / lift_grey97063.ply).
+- Obsidian: 'Experiments/2026-12-12 Template deformation to lift' rewritten as the full deformation summary.
+- NEXT: ball 0.7 (grid 10 vs 15) on the 10 worst deform-vs-SHIC + 100 random; copy deform_part_rc.py into the repo.
+
 ## 2026-12-15 (MAC driving Run:ai) — DEFORMATION FULL RUN (1129) + RUNPOD CLOSED
 - Deformation (RANSAC/zs 10^3, pix2gestalt lift, lift-silhouette mask) on all 1129: /data500/deform/dqa.sh (+ dqb.sh pass 2), outputs /data500/deform/outp/d<i>*, agg /data500/deform/outp_agg_all.json (agg_all.py).
   - all 1129 mean: SHIC 25.95 | zs 29.17 | seq 5% (gnsT05p) 25.38 | deform 30.44. Median: SHIC 16.68 | seq 16.47 | deform 20.37.
