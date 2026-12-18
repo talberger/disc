@@ -86,7 +86,7 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   (max cosine, argmax vertex, mutual distance). --conf 1 --conf_mode top|thr|mut. On 6 (97063 + 5): top10% 97063 5.9 but bear breaks
   (scale 8.4 with sim>0.5); thr 0.5 breaks 97063 + bear (sim level differs per instance); MUTUAL (<=5 px) the most stable, nothing breaks
   (97063 8.0, 75387 2.8, 239025 8.2, bear 16.7) but old deform still better on 138733 / bear / 64251. Mac data/deform/full5/ (fig_conf3.py).
-- Topic closed for now (Tal 12-18). Open: mutual on more instances; raycast occlusion (first hit near the lift); deform_part_rc.py + pixsim2.py
+- Topic closed for now (Tal 12-18): main recipe unchanged; REMIND TAL: two deform options still to test at scale -- top 10% vs mutual. Open: mutual on more instances; raycast occlusion (first hit near the lift); deform_part_rc.py + pixsim2.py
   only on the pod (/data500/deform), not in the repo.
 
 ## 2026-12-15 (MAC driving Run:ai) — DEFORMATION FULL RUN (1129) + RUNPOD CLOSED
