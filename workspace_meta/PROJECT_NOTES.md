@@ -80,7 +80,14 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   rc_extra 10/20 no change; grid 15 fills the ears partly (holes 8% -> 5%).
 - Mac: data/deform/inv97063/ (rc*97063.npz, fig_*.py, meshes deformed_ball0797063.ply / deformed_g15_97063.ply / lift_grey97063.ply).
 - Obsidian: 'Experiments/2026-12-12 Template deformation to lift' rewritten as the full deformation summary.
-- NEXT: ball 0.7 (grid 10 vs 15) on the 10 worst deform-vs-SHIC + 100 random; copy deform_part_rc.py into the repo.
+- 12-18: Tal keeps grid 10; holes filled by the nearest hit pixel. Ball 0.7 on 5 full-body lifts (138733 75387 213622 239025 64251,
+  old deform good there): ball covers only 25-50% of the template -> worse on all 5. Bug fixed: core included pm=-1 pixels.
+- Confident-only mode (Tal): whole template moves, align + fixed scale + chamfer only on confident zs pairs, --rc all. Pod pixsim2.py -> w<i>/sim2.npz
+  (max cosine, argmax vertex, mutual distance). --conf 1 --conf_mode top|thr|mut. On 6 (97063 + 5): top10% 97063 5.9 but bear breaks
+  (scale 8.4 with sim>0.5); thr 0.5 breaks 97063 + bear (sim level differs per instance); MUTUAL (<=5 px) the most stable, nothing breaks
+  (97063 8.0, 75387 2.8, 239025 8.2, bear 16.7) but old deform still better on 138733 / bear / 64251. Mac data/deform/full5/ (fig_conf3.py).
+- Topic closed for now (Tal 12-18). Open: mutual on more instances; raycast occlusion (first hit near the lift); deform_part_rc.py + pixsim2.py
+  only on the pod (/data500/deform), not in the repo.
 
 ## 2026-12-15 (MAC driving Run:ai) — DEFORMATION FULL RUN (1129) + RUNPOD CLOSED
 - Deformation (RANSAC/zs 10^3, pix2gestalt lift, lift-silhouette mask) on all 1129: /data500/deform/dqa.sh (+ dqb.sh pass 2), outputs /data500/deform/outp/d<i>*, agg /data500/deform/outp_agg_all.json (agg_all.py).
