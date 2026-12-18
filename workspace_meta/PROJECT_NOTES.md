@@ -90,6 +90,7 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   old deform pv is ALREADY nearest-filled inside raycast (errors always used it; viewer only drew direct hits). Pixal3D camera
   (camera_angle_x, distance, mesh_scale 1) judged not helpful by Tal. Obsidian note now has "the method today" + 3 problems
   (over-deformation, partial lifts, rotate/scale). Tal reads the SemGeo-Gen paper next.
+- To test later (Tal 12-18): chamfer weight w_lift 3 (chosen once 12-11, never tuned; try 1/2); ICP on/off; LSQ on all pairs; top10% vs mutual.
 - Topic closed for now (Tal 12-18): main recipe unchanged; REMIND TAL: two deform options still to test at scale -- top 10% vs mutual. Open: mutual on more instances; raycast occlusion (first hit near the lift); deform_part_rc.py + pixsim2.py
   only on the pod (/data500/deform), not in the repo.
 
