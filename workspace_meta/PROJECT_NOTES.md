@@ -80,6 +80,8 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   Issue to fix: 16% of centres fall back to the global factor (confident neighbours on the centre's own vertex = dense area, should be SMALL).
 - Verdict: frozen x3 still best; no automatic local scale found yet. Figs inv107510/lvis107510_{blue_far_pull_send,blue_far_pull_joint,conf_scale,pull_ellipses}.png.
 - Pod scripts /workspace/newm/inv/107510/ks.sh, cf.sh.
+- Tal 12-20 VERDICT: local learning (seq/joint) scores a bit better but is not really good (rings scatter; 3-point score misleading) -> the most
+  stable method now = GLOBAL ONLY. Note: global 18 uniform ran only on 20 typical (17.5 vs SHIC 15.8, +11%); main (one ellipse) on 1129 26.21 vs 25.95 (+1%).
 
 ## 2026-12-16..18 (MAC driving Run:ai) — DEFORMATION ON A HEAD-ONLY LIFT (horse 97063): partial matching
 - 97063: pix2gestalt lift = head only; old deform collapsed the template (RANSAC) and stretched the whole horse on the head (141 vs SHIC 8.6).
