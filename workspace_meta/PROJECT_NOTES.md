@@ -80,10 +80,10 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   arXiv 2505.22445, github rqhuang88/NFR) Partial-DFR = chamfer + strong ARAP (20 then 1); use their code.
 - SemGeo normalisation = same formula as ours (centroid, max radius); only diff: our lift centroid from 8000 surface samples, theirs vertex mean.
   Paper 4.6 Limitations: "does not directly handle non-rigid pose variations".
-- GLOBAL 18 UNIFORM FULL RUN (GN=global NEAR=0.05, pix2gestalt lift, arm lifted_amodal_a1), 1127/1129 (122875, 181057 re-running gl3.sh):
+- GLOBAL 18 UNIFORM FULL RUN (GN=global NEAR=0.05, pix2gestalt lift, arm lifted_amodal_a1), 1129/1129 (122875, 181057: <2048 visible pixels -> gl3.sh with FPSN=1753/1454):
   stage1_glFp = fps centres, stage1_glRp = CENTERS=random (2048 visible ray-hit pixels, --single_segment). Outputs /data500/fullgl_out, agg /data500/glq/agg_gl.{py,json}.
-  - all: SHIC 25.86 | fps 25.68 (-0.7%) | random 25.65 (-0.8%). Median 16.67 | 17.49 | 17.24. Beat SHIC: fps 513, random 519.
-  - bear 32.95 | 33.70 | 33.75 ; horse 23.31 | 24.03 | 23.90 ; elephant 26.28 | 25.12 | 25.14.
+  - all 1129: SHIC 25.95 | fps 25.76 (-0.8%) | random 25.72 (-0.9%). Median 16.68 | 17.52 | 17.29. Beat SHIC: fps 514, random 520.
+  - bear 32.95 | 33.70 | 33.75 ; horse 23.36 | 24.12 | 23.99 ; elephant 26.44 | 25.20 | 25.22. All GPUs suspended.
   - fps vs random equal on average; each fails badly on some instances (random better by 30+ on 188037, 96592). Figs Mac data/glfull/gl_{random_better,fps_better,worst_vs_shic}.png.
 
 ## 2026-12-16 (MAC driving Run:ai) — LOCAL NEAR SCALE (Itai 12-15): pull to global + computed per-centre factor (107510, old lift)
