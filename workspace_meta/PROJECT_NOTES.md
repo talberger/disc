@@ -80,7 +80,11 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   arXiv 2505.22445, github rqhuang88/NFR) Partial-DFR = chamfer + strong ARAP (20 then 1); use their code.
 - SemGeo normalisation = same formula as ours (centroid, max radius); only diff: our lift centroid from 8000 surface samples, theirs vertex mean.
   Paper 4.6 Limitations: "does not directly handle non-rigid pose variations".
-- Global 18 uniform full run (stage1_glFp fps / stage1_glRp random visible centres) still running on g1-4 + tr1b-d (/data500/glq).
+- GLOBAL 18 UNIFORM FULL RUN (GN=global NEAR=0.05, pix2gestalt lift, arm lifted_amodal_a1), 1127/1129 (122875, 181057 re-running gl3.sh):
+  stage1_glFp = fps centres, stage1_glRp = CENTERS=random (2048 visible ray-hit pixels, --single_segment). Outputs /data500/fullgl_out, agg /data500/glq/agg_gl.{py,json}.
+  - all: SHIC 25.86 | fps 25.68 (-0.7%) | random 25.65 (-0.8%). Median 16.67 | 17.49 | 17.24. Beat SHIC: fps 513, random 519.
+  - bear 32.95 | 33.70 | 33.75 ; horse 23.31 | 24.03 | 23.90 ; elephant 26.28 | 25.12 | 25.14.
+  - fps vs random equal on average; each fails badly on some instances (random better by 30+ on 188037, 96592). Figs Mac data/glfull/gl_{random_better,fps_better,worst_vs_shic}.png.
 
 ## 2026-12-16 (MAC driving Run:ai) — LOCAL NEAR SCALE (Itai 12-15): pull to global + computed per-centre factor (107510, old lift)
 - Measure: blue point 2 (230,152), its 5% ring (1151 px); count px mapped far (>0.1 of template diameter). Lift spread 0.042.
