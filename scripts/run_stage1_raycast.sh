@@ -142,7 +142,7 @@ for i in ${IDS:?}; do
         [ -f $FF ] || { python -c "from PIL import Image, ImageOps; ImageOps.mirror(Image.open('$d/$tag.png')).save('$d/${tag}_flip.png')"
           t python analysis/extract_dino_sd_features.py --img_path $d/${tag}_flip.png --save_dir $d --output_path $FF --sd_frame square_pad --cpu_postprocess > $O/features_flip.log 2>&1; }
         FLIP=(--flip_weight $FLIPW --flip_features_path $FF); fi
-      CF=(); CT=(); [ "${CENTERS:-}" = fps ] && { CF=(--centers fps --fine_seg_path $d/${tag}_fine_segments.pth ${FPSN:+--fps_n $FPSN}); CT=(--centers_from_table ${FPSN:+--num_center_pixels $FPSN}); }   # FPSN=<n> (2026-12-10): n fps centres   # CENTERS=fps (Tal, 2026-11-30): centres evenly spread on the lift
+      CF=(); CT=(); [ "${CENTERS:-}" = fps ] && { CF=(--centers fps --fine_seg_path $d/${tag}_fine_segments.pth ${FPSN:+--fps_n $FPSN}); CT=(--centers_from_table ${FPSN:+--num_center_pixels $FPSN}); }; [ "${CENTERS:-}" = random ] && { CF=(--centers random ${FPSN:+--fps_n $FPSN}); CT=(--centers_from_table --single_segment ${FPSN:+--num_center_pixels $FPSN}); }   # CENTERS=random (Tal, 2026-12-20): centres uniform over visible ray-hit pixels, whole mask = one segment   # FPSN=<n> (2026-12-10): n fps centres   # CENTERS=fps (Tal, 2026-11-30): centres evenly spread on the lift
       [ -f ${TL%.pth}_meta.json ] && [ -f $TL ] || t python analysis/build_lifted_geodesic_table.py --lift_path $LIFT --table_2d $T2 --out_path $TL --pix_map $PM ${CF[@]+"${CF[@]}"} > $O/tablelifted_$ARM.log 2>&1
       DROP=(); [ $DROPMISS = 0 ] || DROP=(--drop_pixels_mask_path ${TL%.pth}_miss.pth)   # the lift's pixels with no surface point: never trained on
       DL=$(python -c "import json; print(json.load(open('${TL%.pth}_meta.json'))['true_diameter_2d'])")

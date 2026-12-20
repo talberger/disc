@@ -528,6 +528,10 @@ def train(args):
     # feature file below, and torch rejects a CUDA index against a CPU source.
     coarse_mask = torch.load(args.object_mask_path, map_location='cpu').numpy()
     fine_segments = torch.load(args.fine_seg_path, map_location='cpu').numpy()
+    if args.single_segment:
+        # Tal 2026-12-20 (global 18 uniform, random centres): no fine-segment dependency -- the whole visible mask is ONE segment
+        fine_segments = (coarse_mask > 0).astype(fine_segments.dtype)
+        print('  --single_segment: fine segments replaced by the visible mask (one segment)')
     if args.geodesic:
         # Restrict to the largest connected component BEFORE sampling centers, matching
         # analysis/build_geodesic_tables.py's own fix (2026-09-03, found on demo/shic's bear3
@@ -594,13 +598,13 @@ def train(args):
         if args.centers_from_table:
             # centres chosen in 3D (Tal, 2026-11-30): build_lifted_geodesic_table.py --centers fps stored them as the table's coords
             _t = torch.load(args.geo_table_2d_path, map_location='cpu')
-            if _t.get('center_mode') != 'fps_lift':
-                raise SystemExit('--centers_from_table: %s was not built with --centers fps' % args.geo_table_2d_path)
-            coords = _t['coords'].long(); del _t
+            if _t.get('center_mode') not in ('fps_lift', 'random_lift'):
+                raise SystemExit('--centers_from_table: %s was not built with --centers fps|random' % args.geo_table_2d_path)
+            coords = _t['coords'].long(); _t_mode = _t.get('center_mode'); del _t
             segment_ids = torch.as_tensor(fine_segments[coords[:, 0].numpy(), coords[:, 1].numpy()]).long()
             if (segment_ids <= 0).any() or not coarse_mask[coords[:, 0].numpy(), coords[:, 1].numpy()].all():
                 raise SystemExit('--centers_from_table: a table centre is outside the mask / has no fine segment')
-            print('  --centers_from_table: %d centres from the lifted table (geodesic farthest-point sampling on the lift)' % len(coords))
+            print('  --centers_from_table: %d centres from the lifted table (%s)' % (len(coords), _t_mode))
     num_centers = coords.shape[0]
     print('sampled %d center pixels across %d segments'
           % (num_centers, len(torch.unique(segment_ids))))
@@ -2499,6 +2503,8 @@ if __name__ == '__main__':
     parser.add_argument('--geodesic_domain_mask_path', type=str, default=None,
                         help='amodal mask the 2D geodesic table was built through (build_geodesic_tables.py flag of '
                              'the same name; Tal, 2026-10-07). Unset = every run before that date.')
+    parser.add_argument('--single_segment', action='store_true',
+                        help='Tal 2026-12-20: treat the whole visible mask as one fine segment (no fine-segment dependency)')
     parser.add_argument('--centers_from_table', action='store_true',
                         help='use the centres stored in --geo_table_2d_path (build_lifted_geodesic_table.py --centers fps) instead of '
                              'sample_center_pixels -- centres evenly spread on the lift (Tal, 2026-11-30)')
