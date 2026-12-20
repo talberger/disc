@@ -69,6 +69,18 @@ Result: **405 KB -> 132 KB (-67%)**. What changed, and the rule used:
 Advisor: Itai Lang. Baseline: BSB (`threedle/bsb`), which we are extending.
 Goal (long-term): dense correspondence between an image and a 3D object.
 
+## 2026-12-16 (MAC driving Run:ai) — LOCAL NEAR SCALE (Itai 12-15): pull to global + computed per-centre factor (107510, old lift)
+- Measure: blue point 2 (230,152), its 5% ring (1151 px); count px mapped far (>0.1 of template diameter). Lift spread 0.042.
+- --gn_near_mu_pull sweep (lambda 0.001..10), seq and joint: near ellipses collapse to the global (no pull: 2-3x global).
+  Far px: seq 224 -> 38-56 (x3 frozen 36); joint 244 -> 84-154 (x3 frozen **3**). Pull only shrinks big ellipses back to global,
+  does not learn smaller ones in thin parts; errors 1/2/3 not consistently better (blue pt 2 worse in joint above 0.003).
+- Without pull, longer near stage scatters more (seqlrn 750 steps: 502 far px).
+- --gn_near_mu_conf q (commits 12-16): per-centre factor at the seq switch from its top-q similarity ring px. Blue factor 0.45x global (x3 = 0.33x).
+  Far px: frozen q10% 123, q5% 162, learned+pull 0.01 220, pull 0.1 138 -> better than learned, far from x3.
+  Issue to fix: 16% of centres fall back to the global factor (confident neighbours on the centre's own vertex = dense area, should be SMALL).
+- Verdict: frozen x3 still best; no automatic local scale found yet. Figs inv107510/lvis107510_{blue_far_pull_send,blue_far_pull_joint,conf_scale,pull_ellipses}.png.
+- Pod scripts /workspace/newm/inv/107510/ks.sh, cf.sh.
+
 ## 2026-12-16..18 (MAC driving Run:ai) — DEFORMATION ON A HEAD-ONLY LIFT (horse 97063): partial matching
 - 97063: pix2gestalt lift = head only; old deform collapsed the template (RANSAC) and stretched the whole horse on the head (141 vs SHIC 8.6).
 - Pod /data500/deform/deform_part_rc.py (from deform_part.py; NOT in the repo yet, pod tr1b suspended):
