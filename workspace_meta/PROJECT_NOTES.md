@@ -69,6 +69,19 @@ Result: **405 KB -> 132 KB (-67%)**. What changed, and the rule used:
 Advisor: Itai Lang. Baseline: BSB (`threedle/bsb`), which we are extending.
 Goal (long-term): dense correspondence between an image and a 3D object.
 
+## 2026-12-20 (MAC driving Run:ai) — PARTIAL DEFORMATION FULL RUN (1129) + global 18 uniform full run (2 arms)
+- Partial deform (ball q0.7, part_r 5, rc part, grid 10 = rc5.sh) on all 1129: pod /data500/deform/dpa.sh (+dpa2.sh: 111 skipped because the
+  12-14 queue qp/ was reused), outputs outp/pb_<i>.npz, agg agg_pb.py -> outp_agg_part.json. ~50 s/instance, 8 workers on tr4a/b (4 GPU each).
+  - all 1129 mean: SHIC 25.95 | old deform 30.44 | partial 28.77 (+10.8% vs SHIC). Median SHIC 16.68 | partial 21.03.
+  - bear 32.95/45.54/37.23, horse 23.36/28.91/26.52, elephant 26.44/28.03/28.61 (only elephant worse than old deform).
+  - partial < SHIC on 451, < old deform on 546. Head-only lifts fixed (97063 141 -> 7.9, 96635 124 -> 15, bear 31383 99 -> 11).
+  - Figs Mac data/deform/pfull/pfull_{gain,worst}.png (pod fig_pfull.py; colours from the checker16 .pth, only elephant .ply on pod).
+- Tal 12-20: our partial handling is still not enough -- body vertices without a zs match should also count. Candidate: NFR (CGF 2025,
+  arXiv 2505.22445, github rqhuang88/NFR) Partial-DFR = chamfer + strong ARAP (20 then 1); use their code.
+- SemGeo normalisation = same formula as ours (centroid, max radius); only diff: our lift centroid from 8000 surface samples, theirs vertex mean.
+  Paper 4.6 Limitations: "does not directly handle non-rigid pose variations".
+- Global 18 uniform full run (stage1_glFp fps / stage1_glRp random visible centres) still running on g1-4 + tr1b-d (/data500/glq).
+
 ## 2026-12-16 (MAC driving Run:ai) — LOCAL NEAR SCALE (Itai 12-15): pull to global + computed per-centre factor (107510, old lift)
 - Measure: blue point 2 (230,152), its 5% ring (1151 px); count px mapped far (>0.1 of template diameter). Lift spread 0.042.
 - --gn_near_mu_pull sweep (lambda 0.001..10), seq and joint: near ellipses collapse to the global (no pull: 2-3x global).
