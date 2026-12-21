@@ -78,6 +78,11 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   - Figs Mac data/deform/pfull/pfull_{gain,worst}.png (pod fig_pfull.py; colours from the checker16 .pth, only elephant .ply on pod).
 - Tal 12-20: our partial handling is still not enough -- body vertices without a zs match should also count. Candidate: NFR (CGF 2025,
   arXiv 2505.22445, github rqhuang88/NFR) Partial-DFR = chamfer + strong ARAP (20 then 1); use their code.
+- NFR read 12-21 (secs 1-3 + README verbatim, rest summary): features (DGCNN teacher-student) + orientation regressor trained on humans
+  (FAUST/SCAPE/SURREAL), retrain per category; tested on humans, animals (SMAL/TOSCA), organs only -- no rigid objects. Deformation = embedded
+  deformation graph, E = feat + chamfer + ARAP (partial: stage I cd 1 arap 20, stage II arap 1); partial = ONE-WAY chamfer target->template
+  (two-way collapses the template to the visible part). Tal 12-21: method must work beyond animals -> take only the geometric part
+  (ARAP + one-way chamfer, our zs matches instead of their features). MIT code, no released weights.
 - SemGeo normalisation = same formula as ours (centroid, max radius); only diff: our lift centroid from 8000 surface samples, theirs vertex mean.
   Paper 4.6 Limitations: "does not directly handle non-rigid pose variations".
 - GLOBAL 18 UNIFORM FULL RUN (GN=global NEAR=0.05, pix2gestalt lift, arm lifted_amodal_a1), 1129/1129 (122875, 181057: <2048 visible pixels -> gl3.sh with FPSN=1753/1454):
