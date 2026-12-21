@@ -85,6 +85,10 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   - all 1129: SHIC 25.95 | fps 25.76 (-0.8%) | random 25.72 (-0.9%). Median 16.68 | 17.52 | 17.29. Beat SHIC: fps 514, random 520.
   - bear 32.95 | 33.70 | 33.75 ; horse 23.36 | 24.12 | 23.99 ; elephant 26.44 | 25.20 | 25.22. All GPUs suspended.
   - fps vs random equal on average; each fails badly on some instances (random better by 30+ on 188037, 96592). Figs Mac data/glfull/gl_{random_better,fps_better,worst_vs_shic}.png.
+  - Tal 12-21: CONTINUE WITH RANDOM centres (fps samples edges = bad pixels). Local learning paused, global only.
+  - Centres figure (20 random inst, rebuilt via /data500/ctr/ctr.sh): fps is even on the 3D lift -> dense in the image on thin /
+    foreshortened parts (legs, tail, silhouette edges); random is even in the image. Mac data/glfull/centres_fps_vs_random_{0,1}.png.
+  - REMIND TAL: inspect bear 237843 and elephant 192450 (partial deform worst list).
 
 ## 2026-12-16 (MAC driving Run:ai) — LOCAL NEAR SCALE (Itai 12-15): pull to global + computed per-centre factor (107510, old lift)
 - Measure: blue point 2 (230,152), its 5% ring (1151 px); count px mapped far (>0.1 of template diameter). Lift spread 0.042.
