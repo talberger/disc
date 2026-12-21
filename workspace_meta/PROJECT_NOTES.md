@@ -70,6 +70,9 @@ Advisor: Itai Lang. Baseline: BSB (`threedle/bsb`), which we are extending.
 Goal (long-term): dense correspondence between an image and a 3D object.
 
 ## 2026-12-20 (MAC driving Run:ai) — PARTIAL DEFORMATION FULL RUN (1129) + global 18 uniform full run (2 arms)
+
+- 12-21 TODO (Tal): come back to one-way chamfer (lift->template only) + ARAP in the partial deform -- test on 97063 / 107510.
+- 12-21 horse 169707 inspection: lift + aligned/deformed template plys in data/deform/i169707/ (pb_169707.npz from outp/, lift = geom_full amodal_lift). err aligned [65 48 123], deformed [58.5 57.4 129.6].
 - Partial deform (ball q0.7, part_r 5, rc part, grid 10 = rc5.sh) on all 1129: pod /data500/deform/dpa.sh (+dpa2.sh: 111 skipped because the
   12-14 queue qp/ was reused), outputs outp/pb_<i>.npz, agg agg_pb.py -> outp_agg_part.json. ~50 s/instance, 8 workers on tr4a/b (4 GPU each).
   - all 1129 mean: SHIC 25.95 | old deform 30.44 | partial 28.77 (+10.8% vs SHIC). Median SHIC 16.68 | partial 21.03.
