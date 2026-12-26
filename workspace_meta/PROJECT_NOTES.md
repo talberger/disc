@@ -84,6 +84,7 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   NDP (/data500/ndp/repo, --ndp in deform_part_rc2.py): box part fits, front smears. Lepard pretrained 4DMatch (same-character pairs): 30-70 matches, many wrong; as anchors (--lmfile/--lm_both) one leg in, other smears.
   DV-Matcher idea (x13/lift_feat.py, 24 renders SD-DINO -> lift points): renders map hind->hind (zs maps hooves->front legs) but no left/right; --corr pull stretches template.
   NFR idea (--corr, zs top30% / our method high-sim): only ~120 visible vertices pulled, hidden leg unchanged; our method not better than zs here.
+  12-26 ball around every anchor (--lm_ball R in deform_part_rc2.py, pod x15, Mac data/deform/x15/169707_ball.png): zs anchors ~no change (far leg still smeared); Lepard anchors pull both template hind legs to the near leg (triangle). Ball amplifies wrong anchors too.
   Common: CPA is a smooth space warp, cannot move a whole leg. NEXT: part-wise / articulated deformation, look for a fitting paper. Tal: no one-to-one restriction (one-to-many legit); idea: grow each correct match into a small ball.
 - Partial deform (ball q0.7, part_r 5, rc part, grid 10 = rc5.sh) on all 1129: pod /data500/deform/dpa.sh (+dpa2.sh: 111 skipped because the
   12-14 queue qp/ was reused), outputs outp/pb_<i>.npz, agg agg_pb.py -> outp_agg_part.json. ~50 s/instance, 8 workers on tr4a/b (4 GPU each).
