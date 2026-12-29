@@ -69,6 +69,25 @@ Result: **405 KB -> 132 KB (-67%)**. What changed, and the rule used:
 Advisor: Itai Lang. Baseline: BSB (`threedle/bsb`), which we are extending.
 Goal (long-term): dense correspondence between an image and a 3D object.
 
+## 2026-12-29 (MAC) — RUN:AI SHUTS DOWN (Thu 12-31) -> BACKUP TO AIRCC
+- AIRCC (IUCC, Slurm, B200 183GB): `ssh talberger3@slurm-login.iucc.ac.il` (TAU VPN ON). Account ALWAYS `-A cycle5_tau_lang_prj`
+  ("LLM simulator"), never the sos one. Sandbox test jobs 505211/505223 OK. Usage: `bash scripts/aircc_usage.sh <date>`; weekly report
+  in Obsidian `AIRCC weekly report.md` (start-work 5b). Banner goes to stderr, so rsync/scp work.
+- Run:ai storage: 300g PVC at /workspace (252G used), 500g PVC at /data500 (447G), OLD 100g PVC `tal-disc-data` (147G, not mounted by
+  anything; mounted at /old in new CPU workload `tberger3-disc-oldpvc`). Old PVC /old/disc has ~103G of runs NOT in the current repo copy
+  (data/densepose_lvis/lifted, runs_runai_sub20, runs_xseg_bears_runai_sub20, runs_runai_crowd); all 4 are also on the Mac (same size).
+- BACKUP (started 12-29 15:44 IST, rsync, 3 parallel) -> AIRCC `/shared/cycle5_tau_lang_prj/users/talberger3/runai_backup/{workspace,data500,old_pvc}`
+  (private 700 user dir; other users amiramber / itai.lang83 / royleibovici have their own). Everything EXCEPT: envs, mamba, .cache
+  (HF downloads), external *_repo (checked: no local edits), .git-credentials, .aws. ~680G total (cap Tal set: stay under 1.5T of the 3T).
+  Our trained weights are in /workspace/disc/data + experiments (copied). /workspace/newm = our scripts NOT in git (copied).
+  Scripts: cpu1 /data500/tmp_du/backup.sh (logs bk_ws.log, bk_d5.log), oldpvc /tmp/backup.sh (/tmp/bk_old.log); end line RSYNC_DONE.
+  19:36: 553G copied, no retries.
+- TODO after RSYNC_DONE: verify file counts/sizes vs source; then REMOVE the 2 temp keys `runai-backup-tberger3`, `runai-backup-tberger3-old`
+  from AIRCC ~/.ssh/authorized_keys (Tal approved them only for this copy); then stop cpu1 + oldpvc.
+- RunPod volume was already deleted (12-15); after Thursday the only copies are AIRCC + Mac.
+- Deform weights (pod x24, NDP 9 + freeze 100): lift->tmpl 3 : tmpl->lift 1 IoU 0.771 but near leg bulges/loops at the hoof; 1:3 IoU 0.610,
+  far leg smeared flat. 1:1 stays best by eye. Mac data/deform/x24/169707_chamfer_weights.png.
+
 ## 2026-12-20 (MAC driving Run:ai) — PARTIAL DEFORMATION FULL RUN (1129) + global 18 uniform full run (2 arms)
 
 - 12-21 TODO (Tal): come back to one-way chamfer (lift->template only) + ARAP in the partial deform -- test on 97063 / 107510.
