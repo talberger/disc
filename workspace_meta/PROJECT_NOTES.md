@@ -82,8 +82,11 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   Our trained weights are in /workspace/disc/data + experiments (copied). /workspace/newm = our scripts NOT in git (copied).
   Scripts: cpu1 /data500/tmp_du/backup.sh (logs bk_ws.log, bk_d5.log), oldpvc /tmp/backup.sh (/tmp/bk_old.log); end line RSYNC_DONE.
   19:36: 553G copied, no retries.
-- TODO after RSYNC_DONE: verify file counts/sizes vs source; then REMOVE the 2 temp keys `runai-backup-tberger3`, `runai-backup-tberger3-old`
-  from AIRCC ~/.ssh/authorized_keys (Tal approved them only for this copy); then stop cpu1 + oldpvc.
+- BACKUP DONE 12-29 20:18 IST, verified (rsync dry-run: 0 files left to send on all 3). workspace 253,887 files 157 GB, data500 105,175
+  files 452 GB, old_pvc 4,337 files 122 GB (decimal GB, ~680 GiB). Temp keys removed from AIRCC (checked: pod key refused).
+  cpu1 + oldpvc suspended (Run:ai deletes everything Thu 12-31).
+  TRAP: 7,670 symlinks under workspace/disc/data point to ABSOLUTE /data500/... paths (fullcap_out, fullgl_out, ...) -> on AIRCC re-point
+  them to .../runai_backup/data500/... (or symlink /data500) before using that data.
 - RunPod volume was already deleted (12-15); after Thursday the only copies are AIRCC + Mac.
 - Deform weights (pod x24, NDP 9 + freeze 100): lift->tmpl 3 : tmpl->lift 1 IoU 0.771 but near leg bulges/loops at the hoof; 1:3 IoU 0.610,
   far leg smeared flat. 1:1 stays best by eye. Mac data/deform/x24/169707_chamfer_weights.png.
