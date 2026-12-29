@@ -52,6 +52,15 @@ If `workspace_meta/obsidian_inbox/` has notes from a pod: move each into the vau
 `lvis<id>_<topic>_` prefix; a link in `DISC.md`). If the note continues an existing experiment, update that note instead of making a new one.
 Then `git rm` the inbox files, mark it done in the notes entry that created them, commit + push.
 
+## 5b. Mac only: weekly AIRCC report
+The Obsidian note `~/Documents/DISC/AIRCC weekly report.md` gets one section per week. If its newest section is 7+ days old (or the
+note is missing), write this week's section now, before step 6:
+- GPU-hours: `bash scripts/aircc_usage.sh <date of last section>` (needs the TAU VPN; if it times out, say so and skip the numbers).
+  Report my hours, the whole "LLM simulator" project's hours (cycle5_tau_lang_prj, shared with the lab), and what is left of the 5760.
+- Research progress: 3-5 Hebrew bullets from the PROJECT_NOTES.md entries of that week -- what ran on AIRCC and what it gave, with one
+  figure if there is a key result.
+Show Tal the section in chat as well.
+
 ## 6. Where we stand
 Read `workspace_meta/PROJECT_NOTES.md`: the short header and the TOP one or two dated entries (not the whole file, it is ~4000 lines),
 plus the "How Tal wants the assistant to work" section if this session has not seen it. Then tell Tal, in 3-4 short lines:
