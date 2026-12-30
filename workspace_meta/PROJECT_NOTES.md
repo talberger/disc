@@ -69,6 +69,15 @@ Result: **405 KB -> 132 KB (-67%)**. What changed, and the rule used:
 Advisor: Itai Lang. Baseline: BSB (`threedle/bsb`), which we are extending.
 Goal (long-term): dense correspondence between an image and a 3D object.
 
+## 2026-12-29 ITAI MEETING (Obsidian Meetings/2026-12-29 Itai.md) — NEXT for the deformation
+- Use the MESH, not just points: map where we use faces/neighbours vs vertices only; is our deformation moving points or a surface
+  (check what --arap does). Add a NORMAL loss (normals stay close to the template's) for smooth, undistorted deformation.
+- Read: Itai's normals/gradient paper + the one he cited ("RAD mesh"?, name unsure; normals allow inflate/shrink, not only shift);
+  take only the deformation REPRESENTATION, no remeshing. Second option: MeshUp.
+- Table of all papers incl. NDP / DV-Matcher / NFR: objective (more than chamfer), mesh vs points vs both.
+- Soft matching like DPC (weighted average, not hard). Then maybe semantics again (less noise-sensitive with the mesh).
+- Idea: texture the template, then extract its features. Not needed now: lift features for vertices with no direct image feature.
+
 ## 2026-12-29 (MAC) — RUN:AI SHUTS DOWN (Thu 12-31) -> BACKUP TO AIRCC
 - AIRCC (IUCC, Slurm, B200 183GB): `ssh talberger3@slurm-login.iucc.ac.il` (TAU VPN ON). Account ALWAYS `-A cycle5_tau_lang_prj`
   ("LLM simulator"), never the sos one. Sandbox test jobs 505211/505223 OK. Usage: `bash scripts/aircc_usage.sh <date>`; weekly report
