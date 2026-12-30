@@ -97,6 +97,10 @@ Goal (long-term): dense correspondence between an image and a 3D object.
   Symlinks FIXED 12-30: 7,638 absolute links (/data500/..., /workspace/...) in the backup re-pointed to .../runai_backup/{data500,workspace}/...
   374 still dangle -> data500/geom_nt/{elephant,horse}_*_amsynnt_lift.pth: those lifts were never made (geom_nt has 546 of them), already
   broken on Run:ai. 1 link to /root/.cache/torch (not copied) left as is.
+- 12-30 second pass (Tal: take what current recipes use): workspace/.cache/huggingface/hub (Pixal3D, TRELLIS.2-4B, SD1.5, MoGe x2,
+  DINOv3 x2 incl. GATED facebook one, GATED RMBG-2.0; HF token NOT copied) + .cache/torch/hub (DINOv2) + pixal3d_repo, trellis2_repo,
+  pix2gestalt_repo + .tools + data500/tmp_du. Still NOT copied: envs, mamba, pip cache, sam3d x2 / genia / wt repos, old_pvc/.cache (30G,
+  unchecked), credentials. Temp key removed again; cpu1 suspended.
 - RunPod volume was already deleted (12-15); after Thursday the only copies are AIRCC + Mac.
 - Deform weights (pod x24, NDP 9 + freeze 100): lift->tmpl 3 : tmpl->lift 1 IoU 0.771 but near leg bulges/loops at the hoof; 1:3 IoU 0.610,
   far leg smeared flat. 1:1 stays best by eye. Mac data/deform/x24/169707_chamfer_weights.png.
