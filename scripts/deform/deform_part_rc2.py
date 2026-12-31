@@ -54,6 +54,9 @@ ap.add_argument("--ndp", type=int, default=0, help="NDP deformation pyramid (Li 
 ap.add_argument("--ndp_motion", default="SE3", choices=["SE3", "Sim3", "sflow"]); ap.add_argument("--ndp_iters", type=int, default=500); ap.add_argument("--ndp_k0", type=int, default=-8)
 ap.add_argument("--radmesh", type=int, default=0, help="RADmesh deformation (Dinh et al. ECCV26, their deformations.py): per-vertex normal + scale -> local Procrustes -> ARAP global solve; value = iterations (Tal 12-30)")
 ap.add_argument("--rm_repo", default=os.path.expanduser("~/Projects/ext/radmesh")); ap.add_argument("--rm_lr", type=float, default=0.0015); ap.add_argument("--rm_lamb", type=float, default=8.0)
+ap.add_argument("--rm_c2f", default="", help="coarse -> fine like NDP: comma list of smoothing rounds per stage, e.g. 64,16,4,0; each stage = --radmesh iterations (Tal 12-31)")
+ap.add_argument("--w_nrm", type=float, default=0.0, help="normal loss vs the lift (Pixel2Mesh-style): 1-|cos| between deformed template vertex normal and the normal of the nearest lift surface point (Tal 12-31)")
+ap.add_argument("--w_p2pl", type=float, default=0.0, help="point-to-plane: squared distance of each box vertex to the tangent plane of its nearest lift surface point (Tal 12-31)")
 ap.add_argument("--rm_smin", type=float, default=0.98); ap.add_argument("--rm_smax", type=float, default=10.0); ap.add_argument("--rm_noscale", action="store_true")
 ap.add_argument("--arap", type=float, default=0.0, help="ARAP weight on template edges vs the aligned template (Tal 12-21)")
 ap.add_argument('--grid', type=int, default=6)
@@ -90,7 +93,7 @@ G = np.load(a.geo228, mmap_mode='r')
 rng = np.random.RandomState(0)
 
 lm = trimesh.Trimesh(LV, LF, process=False)
-P = np.asarray(trimesh.sample.sample_surface(lm, a.n_target, seed=0)[0])
+P, _pfi = trimesh.sample.sample_surface(lm, a.n_target, seed=0); P = np.asarray(P); PN = np.asarray(lm.face_normals)[_pfi]   # PN: lift normal per sampled point
 c_l = P.mean(0); s_l = np.linalg.norm(P - c_l, axis=1).max()
 Pn = (P - c_l) / s_l                                                            # lift, unit sphere
 Tn0 = (TV - TV.mean(0)) / np.linalg.norm(TV - TV.mean(0), axis=1).max()        # template, unit sphere
@@ -270,26 +273,52 @@ else:
         Dn = Xc.cpu().numpy()
     elif a.radmesh > 0:                                                         # Tal 12-30: RADmesh representation, our chamfer instead of their text loss
         sys.path.insert(0, a.rm_repo); from radmesh import deformations as RD; from radmesh.pytorch3d.structures import Meshes as PM; sys.path.pop(0)
-        pm3 = PM(verts=[torch.from_numpy(Tn).float()], faces=[torch.from_numpy(TF).long()])
-        sel = torch.from_numpy(Smask)                                           # only box vertices get a transform; outside = identity
+        pm3 = PM(verts=[torch.from_numpy(Tn).float().to(dev)], faces=[torch.from_numpy(TF).long().to(dev)])
+        sel = torch.from_numpy(Smask).to(dev)                                           # only box vertices get a transform; outside = identity
         pin = (~sel) if a.freeze > 0 else None                                  # freeze = pin outside-box vertices in the solve (hard)
         solv = RD.SparseLaplaciansSolvers.from_meshes(pm3, verts_pinmask_each_mesh=[pin], ensure_each_connected_component_has_at_least_1_pinned_vertex="vertex_0", compute_njfpoisson_rhs_lefts=False)
         clamp = RD.ApplyScaleAfterProcrustes_ClampAppliedScale_Settings(mode="leaky", target="coord", min=a.rm_smin, max=a.rm_smax, leaky_slope=0.001)
         pcfg = RD.Procrustes_Settings(lamb=a.rm_lamb, normalize_target_normals=True, apply_scale_after_procrustes=None if a.rm_noscale else RD.ApplyScaleAfterProcrustes_Settings(mode="coord456", clamp=clamp))
         qty = "verts_normals" if a.rm_noscale else "verts_normals_and_scale"
         q = RD.QuantityBeingOptimized.init_according_to_cfg(pm3, qty, RD.ProcrustesInitsForQuantityInit(pcfg, solv, "spokes_and_rims_mine", None))
-        opt = torch.optim.Adam([q.tensor], lr=a.rm_lr, betas=(0.95, 0.999)); post = None if a.freeze > 0 else "recenter_only"
+        post = None if a.freeze > 0 else "recenter_only"
         def rm_solve():
             inp = RD.calc_inputs_to_solve_for_deformation_according_to_cfg(pm3, q, sel, [(None, None)])
             return RD.calc_deformed_verts_solution_according_to_cfg(pm3, "arap", "spokes_and_rims_mine", post, solv, inp)[0][0]
-        best_l, best_q = 1e9, q.tensor.detach().clone()
-        for it in range(a.radmesh):
-            X = rm_solve(); Xs = X[sel]
-            loss = a.w_t2l * one(Xs, tgt) + a.w_lift * one(tgt, Xs) + (a.arap * arap(X) if a.arap > 0 else 0.0) + extra(X, Xs)
-            if loss.item() < best_l: best_l, best_q = loss.item(), q.tensor.detach().clone()
-            opt.zero_grad(); loss.backward(); opt.step()
-            if it % 100 == 0: print(f"[radmesh] it {it}: loss {loss.item():.5f}" + ("" if a.rm_noscale else f", scale {q.tensor[sel, 3:].min().item():.2f}-{q.tensor[sel, 3:].max().item():.2f}"), flush=True)
-        with torch.no_grad(): q.tensor.copy_(best_q); Dn = rm_solve().numpy()
+        # coarse -> fine (Tal 12-31): the optimised per-vertex quantity is averaged over mesh neighbours n times before the solve; fewer rounds each stage
+        Ei = torch.from_numpy(np.concatenate([Ed[:, 0], np.arange(len(TV))])).long(); Ej = torch.from_numpy(np.concatenate([Ed[:, 1], np.arange(len(TV))])).long()
+        deg = torch.bincount(Ei, minlength=len(TV)).float()
+        Aop = torch.sparse_coo_tensor(torch.stack([Ei, Ej]), 1.0 / deg[Ei], (len(TV), len(TV))).coalesce().to(dev)
+        def smooth(T, n):
+            for _ in range(n): T = torch.sparse.mm(Aop, T)
+            return T
+        stages = [int(x) for x in a.rm_c2f.split(",")] if a.rm_c2f else [0]
+        nrm_w = a.w_nrm; PN_t = torch.from_numpy(PN).float().to(dev); tgt_cpu = tgt
+        def vnormals(X):
+            fn = torch.cross(X[TF_t[:, 1]] - X[TF_t[:, 0]], X[TF_t[:, 2]] - X[TF_t[:, 0]], dim=1)
+            vn = torch.zeros_like(X).index_add_(0, TF_t.reshape(-1), fn.repeat_interleave(3, 0)); return torch.nn.functional.normalize(vn, dim=1)
+        TF_t = torch.from_numpy(TF).long().to(dev)
+        def nrm_loss(X):
+            Xs = X[sel]; vn = vnormals(X)[sel]
+            with torch.no_grad(): j = torch.cat([torch.cdist(Xs[i:i + 2048], tgt_cpu).argmin(1) for i in range(0, len(Xs), 2048)])
+            return (1 - (vn * PN_t[j]).sum(1).abs()).mean()
+        def p2pl_loss(X):
+            Xs = X[sel]
+            with torch.no_grad(): j = torch.cat([torch.cdist(Xs[i:i + 2048], tgt_cpu).argmin(1) for i in range(0, len(Xs), 2048)])
+            return (((Xs - tgt_cpu[j]) * PN_t[j]).sum(1) ** 2).mean()
+        base = q.tensor.detach().clone()
+        for si, ns in enumerate(stages):
+            q_s = torch.zeros_like(base, requires_grad=True)                     # residual on top of the baked quantity of earlier stages
+            opt = torch.optim.Adam([q_s], lr=a.rm_lr, betas=(0.95, 0.999)); best_l, best_r = 1e9, q_s.detach().clone()
+            for it in range(a.radmesh):
+                q.tensor = base + smooth(q_s, ns); X = rm_solve(); Xs = X[sel]
+                loss = (a.w_t2l * one(Xs, tgt) if a.w_t2l > 0 else 0.0) + (a.w_lift * one(tgt, Xs) if a.w_lift > 0 else 0.0) + (a.arap * arap(X) if a.arap > 0 else 0.0) + extra(X, Xs) + (nrm_w * nrm_loss(X) if nrm_w > 0 else 0.0) + (a.w_p2pl * p2pl_loss(X) if a.w_p2pl > 0 else 0.0)
+                if loss.item() < best_l: best_l, best_r = loss.item(), q_s.detach().clone()
+                opt.zero_grad(); loss.backward(); opt.step()
+                if it % 100 == 0: print(f"[radmesh] stage {si} (smooth {ns}) it {it}: loss {loss.item():.5f}" + ("" if a.rm_noscale else f", scale {q.tensor[sel, 3:].min().item():.2f}-{q.tensor[sel, 3:].max().item():.2f}"), flush=True)
+            with torch.no_grad(): base = base + smooth(best_r, ns)
+            print(f"[radmesh] stage {si} done: best loss {best_l:.5f}", flush=True)
+        with torch.no_grad(): q.tensor = base; Dn = rm_solve().cpu().numpy()
         print(f"[radmesh] best loss {best_l:.5f}; max move outside box {np.abs(Dn[~Smask] - Tn[~Smask]).max() if (~Smask).any() else 0:.2e}", flush=True)
     else:
         optimise(a.iters)
